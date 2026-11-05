@@ -374,9 +374,33 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
     }
   }, [sub, editId]);
 
+  // Remember page numbers per subcategory so viewing an invoice and returning doesn't reset to page 1
+  const pageMapRef = useRef<Record<string, number>>({});
+  const prevSubRef = useRef<string>(sub);
+
   useEffect(() => {
-    setCurrentPage(1);
-  }, [sub, searchTerm]);
+    // When sub changes (e.g. from CREATE back to COMPLETED or DRAFT)
+    if (sub !== NationalInvoiceSubCategory.CREATE) {
+      const savedPage = pageMapRef.current[sub] || 1;
+      setCurrentPage(savedPage);
+    }
+    prevSubRef.current = sub;
+  }, [sub]);
+
+  // When user actively changes page in the current subcategory, remember it
+  const handlePageChange = (pageNum: number) => {
+    setCurrentPage(pageNum);
+    if (sub !== NationalInvoiceSubCategory.CREATE) {
+      pageMapRef.current[sub] = pageNum;
+    }
+  };
+
+  // Only reset to page 1 when user types or clears a search query
+  useEffect(() => {
+    if (sub !== NationalInvoiceSubCategory.CREATE) {
+      setCurrentPage(1);
+    }
+  }, [searchTerm]);
 
   const saveItems = (newItems: NationalInvoiceItem[], updatedDoc?: NationalInvoiceItem) => {
     setItems(newItems);
@@ -2577,17 +2601,92 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
   }, [formData, formatNumber]);
 
   const renderListView = () => {
+    // Helper to extract matches for a specific invoice item based on search term
+    const getInvoiceItemMatches = (item: NationalInvoiceItem, term: string) => {
+      if (!term) return [];
+      const cleanTerm = term.trim().toLowerCase();
+      const cleanNumeric = cleanTerm.replace(/[^a-z0-9]/gi, '');
+      const matches: { desc: string; qty: string; unit: string; model?: string }[] = [];
+
+      let currentModel = '';
+      const allRows = item.rows || [];
+      
+      for (const row of allRows) {
+        if (row.type === 'HEADER') {
+          const hLeft = (row.headerLeft || '').trim();
+          const hRight = (row.headerRight || '').trim();
+          if (hLeft) currentModel = hLeft;
+          else if (hRight) currentModel = hRight;
+          continue;
+        }
+        if (row.type === 'TOTAL') continue;
+
+        const desc = (row.description || '').trim();
+        const descLower = desc.toLowerCase();
+        const pkg = (row.pkgNo || row.plPkgNo || '').toLowerCase();
+        const cleanDesc = descLower.replace(/[^a-z0-9]/gi, '');
+
+        const isMatch = descLower.includes(cleanTerm) ||
+          (cleanNumeric && cleanDesc.includes(cleanNumeric)) ||
+          pkg.includes(cleanTerm) ||
+          (currentModel && currentModel.toLowerCase().includes(cleanTerm));
+
+        if (isMatch && desc) {
+          matches.push({
+            desc,
+            qty: row.quantity || '',
+            unit: row.unit || 'PCS',
+            model: currentModel
+          });
+        }
+      }
+      return matches;
+    };
+
     const filtered = items.filter(item => {
       if (normalizeSub(item.status || '') !== normalizeSub(sub)) return false;
       if (!searchTerm) return true;
       
-      const term = searchTerm.toLowerCase();
+      const term = searchTerm.trim().toLowerCase();
+      const cleanTermNoHash = term.replace(/^#/, '');
+      const cleanNumeric = term.replace(/[^a-z0-9]/gi, '');
+
+      // 1. Basic invoice metadata
       const matchConsignee = (item.consigneeName || '').toLowerCase().includes(term);
       const matchInvoiceNo = (item.invoiceNo || '').toLowerCase().includes(term);
-      const matchItems = (item.rows || []).some(row => (row.description || '').toLowerCase().includes(term));
+      const matchPoNo = (item.poNo || '').toLowerCase().includes(term);
       const matchAddress = getAddressModelSummary(item).toLowerCase().includes(term);
+
+      if (matchConsignee || matchInvoiceNo || matchPoNo || matchAddress) return true;
+
+      // 2. Check item rows & packing rows
+      const rowsToCheck = [...(item.rows || []), ...(item.packingRows || [])];
       
-      return matchConsignee || matchInvoiceNo || matchItems || matchAddress;
+      const matchRow = rowsToCheck.some(row => {
+        // Model / Category headers (e.g. MODEL KPN-102R)
+        if (row.type === 'HEADER') {
+          const hLeft = (row.headerLeft || '').toLowerCase();
+          const hRight = (row.headerRight || '').toLowerCase();
+          return hLeft.includes(term) || hRight.includes(term);
+        }
+
+        // Part description, #drawing no, part name (e.g. 326#17 #325412 WHEEL CENTER, #211409 RUBBER TIRE)
+        const desc = (row.description || '').toLowerCase();
+        if (!desc) return false;
+
+        if (desc.includes(term)) return true;
+        if (cleanTermNoHash && desc.includes(cleanTermNoHash)) return true;
+
+        if (cleanNumeric) {
+          const cleanDesc = desc.replace(/[^a-z0-9]/gi, '');
+          if (cleanDesc.includes(cleanNumeric)) return true;
+        }
+
+        const pkg = (row.pkgNo || row.plPkgNo || '').toLowerCase();
+        return pkg.includes(term);
+      });
+
+      return matchRow;
     }).sort((a, b) => {
       const dateA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
       const dateB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
@@ -2622,23 +2721,35 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
             </div>
           </div>
           
-          <div className="relative w-full md:max-w-sm">
+          <div className="relative w-full md:max-w-md">
             <input 
               type="text" 
-              placeholder="PARTS OR CONSIGNEE SEARCH..." 
-              className="w-full px-4 py-2.5 rounded-2xl border focus:ring-2 focus:ring-blue-500 outline-none text-sm font-medium bg-white shadow-sm"
+              placeholder="품명, 모델명(KPN-), #도번(#211409), 수신처 검색..." 
+              className="w-full pl-4 pr-10 py-2.5 rounded-2xl border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none text-sm font-medium bg-white shadow-sm transition-all"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
-            <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 absolute right-4 top-1/2 -translate-y-1/2 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
+            {searchTerm ? (
+              <button
+                onClick={() => setSearchTerm('')}
+                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 rounded-full hover:bg-slate-100 transition-colors"
+                title="검색어 지우기"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            ) : (
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+            )}
           </div>
         </div>
 
         {filtered.length === 0 ? (
           <div className="bg-white p-12 rounded-3xl border border-slate-200 text-center">
-            <p className="text-slate-400 font-medium">데이터가 없습니다.</p>
+            <p className="text-slate-400 font-medium">일치하는 인보이스 데이터가 없습니다.</p>
           </div>
         ) : viewMode === 'ICON' ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -2648,6 +2759,7 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
               const finalModifier = item.modifiedByInitials || item.completedByInitials;
               const invoiceTheme = getInvoiceTypeTheme(item.invoiceType);
               const consigneeTheme = getConsigneeAddressTheme(item.consigneeName);
+              const matchedItems = searchTerm.trim() ? getInvoiceItemMatches(item, searchTerm) : [];
 
               return (
                 <div key={item.id} className="relative group">
@@ -2674,7 +2786,7 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
                       <p className="text-xs font-bold text-slate-500 mb-3 truncate leading-relaxed">{item.shipperName}</p>
                       
                       {/* B: ADDRESS (모델명) 정보 표시 영역 - 수신처별 색상 구분 */}
-                      <div className={`mb-5 border rounded-xl px-3 py-2 flex items-center gap-2 overflow-hidden shadow-xs transition-colors ${consigneeTheme.container}`}>
+                      <div className={`mb-3 border rounded-xl px-3 py-2 flex items-center gap-2 overflow-hidden shadow-xs transition-colors ${consigneeTheme.container}`}>
                         <span className={`text-[9px] px-1.5 py-0.5 rounded uppercase tracking-wider shrink-0 ${consigneeTheme.badge}`}>
                           ADDRESS
                         </span>
@@ -2682,6 +2794,36 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
                           {addressSummary || <span className="text-slate-400 font-normal italic">미입력</span>}
                         </span>
                       </div>
+
+                      {/* 검색어 일치 부품 미리보기 영역 (도번, 품명, 모델명 검색 시 언제/몇 개를 보냈는지 즉시 확인) */}
+                      {matchedItems.length > 0 && (
+                        <div className="mb-4 bg-amber-50/90 border border-amber-200/80 rounded-xl p-2.5 space-y-1.5 shadow-xs">
+                          <div className="flex items-center justify-between text-[10px] font-black text-amber-900">
+                            <span className="flex items-center gap-1">
+                              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                              검색 일치 부품 ({matchedItems.length}건)
+                            </span>
+                          </div>
+                          <div className="space-y-1 max-h-24 overflow-y-auto pr-0.5">
+                            {matchedItems.slice(0, 3).map((m, mIdx) => (
+                              <div key={mIdx} className="text-[11px] leading-tight flex items-start justify-between gap-1 bg-white/80 px-2 py-1 rounded border border-amber-200/50">
+                                <div className="truncate flex-1 font-bold text-slate-800" title={m.desc}>
+                                  {m.model && <span className="text-[9px] font-black text-blue-600 mr-1 bg-blue-50 px-1 py-0.2 rounded">[{m.model}]</span>}
+                                  <span>{m.desc}</span>
+                                </div>
+                                <span className="font-black text-amber-700 shrink-0 ml-1">
+                                  {m.qty ? `${formatNumber(m.qty, false, 'quantity')} ${m.unit}` : '-'}
+                                </span>
+                              </div>
+                            ))}
+                            {matchedItems.length > 3 && (
+                              <div className="text-[9px] text-center font-bold text-amber-700 pt-0.5">
+                                + 외 {matchedItems.length - 3}건 더 있음
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      )}
                     </div>
 
                     <div className="flex justify-between items-end pt-4 border-t border-slate-100 mt-2">
@@ -2745,6 +2887,7 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
                   const authorInitials = getUserInitials(item.authorInitials || item.authorId);
                   const finalModifier = item.modifiedByInitials || item.completedByInitials;
                   const consigneeTheme = getConsigneeAddressTheme(item.consigneeName);
+                  const matchedItems = searchTerm.trim() ? getInvoiceItemMatches(item, searchTerm) : [];
 
                   return (
                     <tr 
@@ -2765,11 +2908,20 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
                         <div className="text-[10px] font-bold text-slate-400 truncate max-w-[200px] mt-0.5">{item.shipperName}</div>
                       </td>
                       <td className="px-6 py-5">
-                        <div className="flex items-center gap-1.5 max-w-[240px]">
-                          <span className={`text-[8px] px-1 py-0.5 rounded uppercase shrink-0 ${consigneeTheme.badge}`}>ADDRESS</span>
-                          <span className={`text-xs truncate ${consigneeTheme.text}`} title={addressSummary || '미입력'}>
-                            {addressSummary || <span className="text-slate-400 italic font-normal">미입력</span>}
-                          </span>
+                        <div className="flex flex-col gap-1 max-w-[280px]">
+                          <div className="flex items-center gap-1.5">
+                            <span className={`text-[8px] px-1 py-0.5 rounded uppercase shrink-0 ${consigneeTheme.badge}`}>ADDRESS</span>
+                            <span className={`text-xs truncate ${consigneeTheme.text}`} title={addressSummary || '미입력'}>
+                              {addressSummary || <span className="text-slate-400 italic font-normal">미입력</span>}
+                            </span>
+                          </div>
+                          {matchedItems.length > 0 && (
+                            <div className="flex items-center gap-1 text-[10px] text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                              <span className="font-bold truncate max-w-[180px]">{matchedItems[0].desc}</span>
+                              <span className="font-black shrink-0">({matchedItems[0].qty} {matchedItems[0].unit})</span>
+                              {matchedItems.length > 1 && <span className="text-[9px] text-amber-600 font-semibold shrink-0">+{matchedItems.length - 1}</span>}
+                            </div>
+                          )}
                         </div>
                       </td>
                       <td className="px-6 py-5">
@@ -2818,15 +2970,15 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
 
         {totalPages > 1 && (
           <div className="flex justify-center items-center gap-3 mt-8 no-print pb-10">
-            <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="w-10 h-10 flex items-center justify-center bg-white border border-slate-200 rounded-xl disabled:opacity-30 hover:bg-slate-50 transition-all shadow-sm">
+            <button onClick={() => handlePageChange(Math.max(1, currentPage - 1))} disabled={currentPage === 1} className="w-10 h-10 flex items-center justify-center bg-white border border-slate-200 rounded-xl disabled:opacity-30 hover:bg-slate-50 transition-all shadow-sm">
               <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7"/></svg>
             </button>
             <div className="flex gap-2">
               {Array.from({length: totalPages}, (_, i) => i + 1).map(num => (
-                <button key={num} onClick={() => setCurrentPage(num)} className={`w-10 h-10 rounded-xl font-black text-sm transition-all ${currentPage === num ? 'bg-blue-600 text-white shadow-lg shadow-blue-200' : 'bg-white border border-slate-200 text-slate-400 hover:bg-slate-50'}`}>{num}</button>
+                <button key={num} onClick={() => handlePageChange(num)} className={`w-10 h-10 rounded-xl font-black text-sm transition-all ${currentPage === num ? 'bg-blue-600 text-white shadow-lg shadow-blue-200' : 'bg-white border border-slate-200 text-slate-400 hover:bg-slate-50'}`}>{num}</button>
               ))}
             </div>
-            <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} className="w-10 h-10 flex items-center justify-center bg-white border border-slate-200 rounded-xl disabled:opacity-30 hover:bg-slate-50 transition-all shadow-sm">
+            <button onClick={() => handlePageChange(Math.min(totalPages, currentPage + 1))} disabled={currentPage === totalPages} className="w-10 h-10 flex items-center justify-center bg-white border border-slate-200 rounded-xl disabled:opacity-30 hover:bg-slate-50 transition-all shadow-sm">
               <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7"/></svg>
             </button>
           </div>
