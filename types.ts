@@ -188,6 +188,8 @@ export interface OrderItem {
     director?: StampInfo;
     final?: StampInfo;
   };
+  skipManager?: boolean;
+  skipHead?: boolean;
   createdAt: string;
   merges?: Record<string, { rS: number, cS: number }>;
   aligns?: Record<string, 'left' | 'center' | 'right'>;

@@ -97,9 +97,11 @@ const Dashboard: React.FC<DashboardProps> = ({ user, setView, dataVersion }) => 
       if (isMasterUser) return true;
       const stamps = o.stamps || {};
       const isSeoul = o.location === 'SEOUL';
-      if (userInit === '의순') return !stamps.head;
-      if (userInit === '재성') return isSeoul ? (stamps.head && !stamps.manager) : !stamps.manager;
-      if (userInit === '무연') return isSeoul ? (stamps.manager && !stamps.director) : (stamps.head && !stamps.director);
+      const headDone = !!stamps.head || (isSeoul && !!o.skipHead);
+      const managerDone = !!stamps.manager || (isSeoul && !!o.skipManager);
+      if (userInit === '의순') return !(isSeoul && o.skipHead) && !stamps.head;
+      if (userInit === '재성') return isSeoul ? (!o.skipManager && headDone && !stamps.manager) : !stamps.manager;
+      if (userInit === '무연') return isSeoul ? (headDone && managerDone && !stamps.director) : (stamps.head && !stamps.director);
       return false;
     }).length;
 

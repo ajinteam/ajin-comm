@@ -92,7 +92,8 @@ const RenderDocumentTable = React.memo(({
   handleFinalComplete, suggestionTarget, suggestions, selectSuggestion, userAccounts,
   isVietnameseLabels, translatedLocation,
   selection, setSelection, handleCellMouseDown, handleCellMouseEnter, merges, aligns, borders, handlePaste, takeSnapshot,
-  handleInsertRow, handleDeleteTableRow
+  handleInsertRow, handleDeleteTableRow,
+  formSkipManager, formSkipHead, setFormSkipManager, setFormSkipHead
 }: any) => {
   const location = isCreate ? formLocation : order?.location;
   const stamps = isCreate ? {} : order?.stamps;
@@ -182,16 +183,75 @@ const RenderDocumentTable = React.memo(({
                   {stamps?.writer && <div className="flex flex-col items-center"><span className="font-bold text-blue-700 text-[11px]">{getInitials(stamps.writer.userId)}</span><span className="text-[8px] opacity-70 leading-tight mt-0.5">{formatCompletionDate(stamps.writer.timestamp, isVietnam)}</span></div>}
                 </td>
                 {showManager && (
-                  <td className={`border border-slate-900 p-1 align-middle transition-colors ${!isCreate && !stamps?.manager && stamps?.head && order?.status === OrderSubCategory.PENDING ? 'cursor-pointer hover:bg-amber-50' : ''}`} onClick={() => !isCreate && !stamps?.manager && stamps?.head && order?.status === OrderSubCategory.PENDING && handleStampAction(order!, 'manager')}>
-                    {stamps?.manager ? <div className="flex flex-col items-center"><span className="font-bold text-green-700 text-[11px]">{getInitials(stamps.manager.userId)}</span><span className="text-[8px] opacity-70 leading-tight mt-0.5">{formatCompletionDate(stamps.manager.timestamp, isVietnam)}</span></div> : (!isCreate && order?.status === OrderSubCategory.PENDING && stamps?.head) ? <span className="text-[9px] text-slate-400">승인</span> : null}
+                  <td
+                    className={`border border-slate-900 p-1 align-middle transition-colors ${
+                      isCreate
+                        ? 'cursor-pointer hover:bg-slate-50 select-none'
+                        : (!order?.skipManager && !stamps?.manager && (stamps?.head || order?.skipHead) && order?.status === OrderSubCategory.PENDING ? 'cursor-pointer hover:bg-amber-50' : '')
+                    }`}
+                    title={isCreate ? '클릭하여 과장 결재 PASS 활성/비활성 전환' : undefined}
+                    onClick={() => {
+                      if (isCreate) {
+                        setFormSkipManager && setFormSkipManager((prev: boolean) => !prev);
+                      } else if (!order?.skipManager && !stamps?.manager && (stamps?.head || order?.skipHead) && order?.status === OrderSubCategory.PENDING) {
+                        handleStampAction(order!, 'manager');
+                      }
+                    }}
+                  >
+                    {isCreate ? (
+                      formSkipManager ? (
+                        <span className="font-black text-slate-900 text-sm tracking-widest">PASS</span>
+                      ) : (
+                        <span className="font-bold text-slate-300 text-xs tracking-widest no-print">PASS</span>
+                      )
+                    ) : order?.skipManager ? (
+                      <span className="font-black text-slate-900 text-sm tracking-widest">PASS</span>
+                    ) : stamps?.manager ? (
+                      <div className="flex flex-col items-center"><span className="font-bold text-green-700 text-[11px]">{getInitials(stamps.manager.userId)}</span><span className="text-[8px] opacity-70 leading-tight mt-0.5">{formatCompletionDate(stamps.manager.timestamp, isVietnam)}</span></div>
+                    ) : (order?.status === OrderSubCategory.PENDING && (stamps?.head || order?.skipHead)) ? (
+                      <span className="text-[9px] text-slate-400">승인</span>
+                    ) : null}
                   </td>
                 )}
-                <td className={`border border-slate-900 p-1 align-middle transition-colors ${!isCreate && !stamps?.head && order?.status === OrderSubCategory.PENDING ? 'cursor-pointer hover:bg-amber-50' : ''}`} onClick={() => !isCreate && !stamps?.head && order?.status === OrderSubCategory.PENDING && handleStampAction(order!, 'head')}>
-                  {stamps?.head ? <div className="flex flex-col items-center"><span className="font-bold text-green-700 text-[11px]">{getInitials(stamps.head.userId)}</span><span className="text-[8px] opacity-70 leading-tight mt-0.5">{formatCompletionDate(stamps.head.timestamp, isVietnam)}</span></div> : (!isCreate && order?.status === OrderSubCategory.PENDING) ? <span className="text-[9px] text-slate-400">승인</span> : null}
+                <td
+                  className={`border border-slate-900 p-1 align-middle transition-colors ${
+                    isCreate && location === 'SEOUL'
+                      ? 'cursor-pointer hover:bg-slate-50 select-none'
+                      : (!isCreate && !(location === 'SEOUL' && order?.skipHead) && !stamps?.head && order?.status === OrderSubCategory.PENDING ? 'cursor-pointer hover:bg-amber-50' : '')
+                  }`}
+                  title={isCreate && location === 'SEOUL' ? '클릭하여 법인장 결재 PASS 활성/비활성 전환' : undefined}
+                  onClick={() => {
+                    if (isCreate && location === 'SEOUL') {
+                      setFormSkipHead && setFormSkipHead((prev: boolean) => !prev);
+                    } else if (!isCreate && !(location === 'SEOUL' && order?.skipHead) && !stamps?.head && order?.status === OrderSubCategory.PENDING) {
+                      handleStampAction(order!, 'head');
+                    }
+                  }}
+                >
+                  {isCreate && location === 'SEOUL' ? (
+                    formSkipHead ? (
+                      <span className="font-black text-slate-900 text-sm tracking-widest">PASS</span>
+                    ) : (
+                      <span className="font-bold text-slate-300 text-xs tracking-widest no-print">PASS</span>
+                    )
+                  ) : (location === 'SEOUL' && order?.skipHead) ? (
+                    <span className="font-black text-slate-900 text-sm tracking-widest">PASS</span>
+                  ) : stamps?.head ? (
+                    <div className="flex flex-col items-center"><span className="font-bold text-green-700 text-[11px]">{getInitials(stamps.head.userId)}</span><span className="text-[8px] opacity-70 leading-tight mt-0.5">{formatCompletionDate(stamps.head.timestamp, isVietnam)}</span></div>
+                  ) : (!isCreate && order?.status === OrderSubCategory.PENDING) ? (
+                    <span className="text-[9px] text-slate-400">승인</span>
+                  ) : null}
                 </td>
                 {showDirector && (
-                  <td className={`border border-slate-900 p-1 align-middle transition-colors ${!isCreate && !stamps?.director && stamps?.manager && order?.status === OrderSubCategory.PENDING ? 'cursor-pointer hover:bg-amber-50' : ''}`} onClick={() => !isCreate && !stamps?.director && stamps?.manager && order?.status === OrderSubCategory.PENDING && handleStampAction(order!, 'director')}>
-                    {stamps?.director ? <div className="flex flex-col items-center"><span className="font-bold text-green-700 text-[11px]">{getInitials(stamps.director.userId)}</span><span className="text-[8px] opacity-70 leading-tight mt-0.5">{formatCompletionDate(stamps.director.timestamp, isVietnam)}</span></div> : (!isCreate && order?.status === OrderSubCategory.PENDING && stamps?.manager) ? <span className="text-[9px] text-slate-400">승인</span> : null}
+                  <td
+                    className={`border border-slate-900 p-1 align-middle transition-colors ${
+                      !isCreate && !stamps?.director && (stamps?.head || order?.skipHead) && (stamps?.manager || order?.skipManager) && order?.status === OrderSubCategory.PENDING
+                        ? 'cursor-pointer hover:bg-amber-50'
+                        : ''
+                    }`}
+                    onClick={() => !isCreate && !stamps?.director && (stamps?.head || order?.skipHead) && (stamps?.manager || order?.skipManager) && order?.status === OrderSubCategory.PENDING && handleStampAction(order!, 'director')}
+                  >
+                    {stamps?.director ? <div className="flex flex-col items-center"><span className="font-bold text-green-700 text-[11px]">{getInitials(stamps.director.userId)}</span><span className="text-[8px] opacity-70 leading-tight mt-0.5">{formatCompletionDate(stamps.director.timestamp, isVietnam)}</span></div> : (!isCreate && order?.status === OrderSubCategory.PENDING && (stamps?.head || order?.skipHead) && (stamps?.manager || order?.skipManager)) ? <span className="text-[9px] text-slate-400">승인</span> : null}
                   </td>
                 )}
               </tr>
@@ -210,8 +270,8 @@ const RenderDocumentTable = React.memo(({
               {isCreate ? (
                 <div className="flex gap-2 md:gap-4 overflow-x-auto">
                   <label className="flex items-center gap-1 md:gap-1.5 cursor-pointer text-xs md:text-sm whitespace-nowrap"><input type="radio" className="w-3 h-3 md:w-4 md:h-4" checked={formLocation === 'SEOUL'} onChange={() => { setFormLocation('SEOUL'); if (!formUsageLocation || formUsageLocation === '대천' || formUsageLocation === '베트남') setFormUsageLocation('서울'); }} />서울</label>
-                  <label className="flex items-center gap-1 md:gap-1.5 cursor-pointer text-xs md:text-sm whitespace-nowrap"><input type="radio" className="w-3 h-3 md:w-4 md:h-4" checked={formLocation === 'DAECHEON'} onChange={() => { setFormLocation('DAECHEON'); if (!formUsageLocation || formUsageLocation === '서울' || formUsageLocation === '베트남') setFormUsageLocation('대천'); }} />대천</label>
-                  <label className="flex items-center gap-1 md:gap-1.5 cursor-pointer text-xs md:text-sm whitespace-nowrap"><input type="radio" className="w-3 h-3 md:w-4 md:h-4" checked={formLocation === 'VIETNAM'} onChange={() => { setFormLocation('VIETNAM'); if (!formUsageLocation || formUsageLocation === '서울' || formUsageLocation === '대천') setFormUsageLocation('베트남'); }} />베트남</label>
+                  <label className="flex items-center gap-1 md:gap-1.5 cursor-pointer text-xs md:text-sm whitespace-nowrap"><input type="radio" className="w-3 h-3 md:w-4 md:h-4" checked={formLocation === 'DAECHEON'} onChange={() => { setFormLocation('DAECHEON'); setFormSkipManager && setFormSkipManager(false); setFormSkipHead && setFormSkipHead(false); if (!formUsageLocation || formUsageLocation === '서울' || formUsageLocation === '베트남') setFormUsageLocation('대천'); }} />대천</label>
+                  <label className="flex items-center gap-1 md:gap-1.5 cursor-pointer text-xs md:text-sm whitespace-nowrap"><input type="radio" className="w-3 h-3 md:w-4 md:h-4" checked={formLocation === 'VIETNAM'} onChange={() => { setFormLocation('VIETNAM'); setFormSkipManager && setFormSkipManager(false); setFormSkipHead && setFormSkipHead(false); if (!formUsageLocation || formUsageLocation === '서울' || formUsageLocation === '대천') setFormUsageLocation('베트남'); }} />베트남</label>
                 </div>
               ) : <span className="font-bold text-blue-800">{displayLocation}</span>}
             </div>
@@ -393,6 +453,8 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
   const [formTitle, setFormTitle] = useState('');
   const [formDate, setFormDate] = useState(new Date().toLocaleDateString('ko-KR'));
   const [formRows, setFormRows] = useState<OrderRow[]>(createInitialRows(6));
+  const [formSkipManager, setFormSkipManager] = useState(false);
+  const [formSkipHead, setFormSkipHead] = useState(false);
   
   // 편집(재제출) 모드 상태
   const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
@@ -628,6 +690,12 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
     const locText = formLocation === 'SEOUL' ? '서울' : formLocation === 'DAECHEON' ? '대천' : '베트남';
     const notifyTitle = `[${locText}] ${formTitle}`;
 
+    const applySkipManager = formLocation === 'SEOUL' ? formSkipManager : false;
+    const applySkipHead = formLocation === 'SEOUL' ? formSkipHead : false;
+    const firstApprover = formLocation === 'SEOUL'
+      ? (!applySkipHead ? '의순' : (!applySkipManager ? '재성' : '무연'))
+      : '의순';
+
     if (editingOrderId) {
       // 기존 반송 주문서 수정(재제출)
       let updatedDoc: OrderItem | undefined;
@@ -646,6 +714,8 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
             merges: merges,
             aligns: aligns,
             borders: borders,
+            skipManager: applySkipManager,
+            skipHead: applySkipHead,
             stamps: { 
               writer: { userId: currentUser.initials, timestamp: getCurrentTime() } 
             }
@@ -656,8 +726,8 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
       });
       saveOrders(updatedOrders, updatedDoc);
       
-      // JANDI 알림: 법인장(의순)에게 결재 요청
-      sendJandiNotification(channel, 'REQUEST', notifyTitle, '의순', formDate);
+      // JANDI 알림: 첫 번째 실제 결재자에게 요청 (서울 PASS 여부에 따라 의순 -> 재성 -> 무연)
+      sendJandiNotification(channel, 'REQUEST', notifyTitle, firstApprover, formDate);
 
       alert('수정이 완료되어 결재대기로 재제출되었습니다.');
       setEditingOrderId(null);
@@ -665,6 +735,8 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
       setFormRows(createInitialRows(6));
       setFormTitle('');
       setFormUsageLocation('서울');
+      setFormSkipManager(false);
+      setFormSkipHead(false);
       setMerges({});
       setAligns({});
       setBorders({});
@@ -680,6 +752,8 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
         authorId: currentUser.initials, 
         date: formDate, 
         rows: validRows, 
+        skipManager: applySkipManager,
+        skipHead: applySkipHead,
         stamps: { 
           writer: { userId: currentUser.initials, timestamp: getCurrentTime() } 
         }, 
@@ -691,13 +765,15 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
       
       saveOrders([newOrder, ...orders], newOrder);
 
-      // JANDI 알림: 법인장(의순)에게 결재 요청
-      sendJandiNotification(channel, 'REQUEST', notifyTitle, '의순', formDate);
+      // JANDI 알림: 첫 번째 실제 결재자에게 요청 (서울 PASS 여부에 따라 의순 -> 재성 -> 무연)
+      sendJandiNotification(channel, 'REQUEST', notifyTitle, firstApprover, formDate);
 
       alert('작성이 완료되었습니다.');
       setFormRows(createInitialRows(6));
       setFormTitle('');
       setFormUsageLocation('서울');
+      setFormSkipManager(false);
+      setFormSkipHead(false);
       setMerges({});
       setAligns({});
       setBorders({});
@@ -1143,6 +1219,10 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
    * 2. 단계별 승인 처리 (잔디 알림 연동)
    */
   const handleStampAction = (order: OrderItem, type: 'head' | 'manager' | 'director') => {
+    const isSeoul = order.location === 'SEOUL';
+    if (isSeoul && type === 'head' && order.skipHead) return;
+    if (isSeoul && type === 'manager' && order.skipManager) return;
+
     const userInit = currentUser.initials.toLowerCase().trim();
     const isMaster = currentUser.loginId === 'AJ5200';
     if (type === 'head' && !isMaster && userInit !== '의순') { alert('법인장 결재 권한이 없습니다. (의순 전용)'); return; }
@@ -1155,8 +1235,9 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
 
     const updatedStamps = { ...order.stamps, [type]: { userId: currentUser.initials, timestamp: getCurrentTime() } };
     let nextStatus = order.status;
-    const isSeoul = order.location === 'SEOUL';
-    const isFullApproved = isSeoul ? (updatedStamps.writer && updatedStamps.head && updatedStamps.manager && updatedStamps.director) : (updatedStamps.writer && updatedStamps.head);
+    const headDone = !!updatedStamps.head || (isSeoul && !!order.skipHead);
+    const managerDone = !!updatedStamps.manager || (isSeoul && !!order.skipManager);
+    const isFullApproved = isSeoul ? !!(updatedStamps.writer && headDone && managerDone && updatedStamps.director) : !!(updatedStamps.writer && updatedStamps.head);
     if (isFullApproved) nextStatus = OrderSubCategory.APPROVED;
     
     let updatedDoc: OrderItem | undefined;
@@ -1181,8 +1262,13 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
     } else {
         // 다음 결재자 호출
         if (type === 'head' && isSeoul) {
-            // 법인장 승인 후 과장(재성)에게
-            sendJandiNotification(channel, 'REQUEST', notifyTitle, '재성', order.date);
+            if (order.skipManager) {
+              // 과장이 PASS면 법인장 승인 후 바로 이사(무연)에게
+              sendJandiNotification(channel, 'REQUEST', notifyTitle, '무연', order.date);
+            } else {
+              // 법인장 승인 후 과장(재성)에게
+              sendJandiNotification(channel, 'REQUEST', notifyTitle, '재성', order.date);
+            }
         } else if (type === 'manager' && isSeoul) {
             // 과장 승인 후 이사(무연)에게
             sendJandiNotification(channel, 'REQUEST', notifyTitle, '무연', order.date);
@@ -1270,6 +1356,8 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
     setFormLocation(order.location);
     setFormUsageLocation(order.usageLocation || (order.location === 'SEOUL' ? '서울' : order.location === 'DAECHEON' ? '대천' : '베트남'));
     setFormDate(order.date);
+    setFormSkipManager(order.location === 'SEOUL' ? !!order.skipManager : false);
+    setFormSkipHead(order.location === 'SEOUL' ? !!order.skipHead : false);
     setFormRows(order.rows.length >= 6 ? order.rows : [...order.rows, ...createInitialRows(6 - order.rows.length)]);
     setMerges((order as any).merges || {});
     setAligns((order as any).aligns || {});
@@ -1377,11 +1465,11 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
 
   const renderApprovalSteps = (item: OrderItem) => {
     const isSeoul = item.location === 'SEOUL';
-    const steps = isSeoul 
+    const steps: { id: string; label: string; info: any; skipped?: boolean }[] = isSeoul 
       ? [
           { id: 'writer', label: '작성', info: item.stamps.writer },
-          { id: 'head', label: '법인장', info: item.stamps.head },
-          { id: 'manager', label: '과장', info: item.stamps.manager },
+          { id: 'head', label: '법인장', info: item.stamps.head, skipped: !!item.skipHead },
+          { id: 'manager', label: '과장', info: item.stamps.manager, skipped: !!item.skipManager },
           { id: 'director', label: '이사', info: item.stamps.director }
         ]
       : [
@@ -1392,10 +1480,10 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
     let currentStepIdx = 0;
     if (item.stamps.writer) {
       currentStepIdx = 1; 
-      if (item.stamps.head) {
+      if (item.stamps.head || (isSeoul && item.skipHead)) {
         if (isSeoul) {
           currentStepIdx = 2; 
-          if (item.stamps.manager) {
+          if (item.stamps.manager || item.skipManager) {
             currentStepIdx = 3; 
           }
         } else {
@@ -1408,16 +1496,20 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
       <div className="flex gap-3 mt-4">
         {steps.map((step, idx) => {
           let dotColor = 'bg-slate-200';
-          if (step.info) {
+          if (step.skipped) {
+            dotColor = 'bg-slate-400/70 ring-1 ring-slate-400';
+          } else if (step.info) {
             dotColor = 'bg-green-500 shadow-sm';
           } else if (idx === currentStepIdx) {
             dotColor = 'bg-blue-500 animate-pulse ring-4 ring-blue-100';
           }
           return (
             <div key={step.id} className="group/step relative">
-              <div className={`w-5 h-5 rounded-full transition-all duration-300 ${dotColor}`} />
+              <div className={`w-5 h-5 rounded-full transition-all duration-300 flex items-center justify-center ${dotColor}`}>
+                {step.skipped && <span className="text-[7px] font-black text-white leading-none">P</span>}
+              </div>
               <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 bg-slate-900 text-white text-[8px] font-black rounded opacity-0 group-hover/step:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-20 uppercase tracking-tighter shadow-xl">
-                {step.label} {step.info ? `(${userAccounts.find(u => u.loginId === step.info?.userId)?.initials || step.info.userId})` : idx === currentStepIdx ? '(대기)' : ''}
+                {step.label} {step.skipped ? '(PASS)' : step.info ? `(${userAccounts.find(u => u.loginId === step.info?.userId)?.initials || step.info.userId})` : idx === currentStepIdx ? '(대기)' : ''}
               </div>
             </div>
           );
@@ -1433,7 +1525,7 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
           <button 
             onClick={() => { 
               if (editingOrderId) {
-                setEditingOrderId(null); setOriginalRejectedOrder(null); setFormTitle(''); setFormRows(createInitialRows(6)); setFormUsageLocation('서울'); setMerges({}); setAligns({}); setBorders({}); setView({ type: 'ORDER', sub: OrderSubCategory.REJECTED }); 
+                setEditingOrderId(null); setOriginalRejectedOrder(null); setFormTitle(''); setFormRows(createInitialRows(6)); setFormUsageLocation('서울'); setFormSkipManager(false); setFormSkipHead(false); setMerges({}); setAligns({}); setBorders({}); setView({ type: 'ORDER', sub: OrderSubCategory.REJECTED }); 
               } else {
                 setView({ type: 'DASHBOARD' });
               }
@@ -1494,6 +1586,7 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
           selection={selection} setSelection={setSelection} handleCellMouseDown={handleCellMouseDown} handleCellMouseEnter={handleCellMouseEnter} 
           merges={merges} aligns={aligns} borders={borders} handlePaste={handlePaste} takeSnapshot={takeSnapshot}
           handleInsertRow={handleInsertRow} handleDeleteTableRow={handleDeleteTableRow}
+          formSkipManager={formSkipManager} formSkipHead={formSkipHead} setFormSkipManager={setFormSkipManager} setFormSkipHead={setFormSkipHead}
         />
       </div>
     </div>
