@@ -459,14 +459,22 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
     }
   }, [activeItem?.id, activeItem?.archiveMemo]);
 
-  // 메탈발주서(PO3): 수신처 보관함 문서에서 도번에 해당하는 최신 단가 자동 조회
-  const findLatestUnitPriceForDept = useCallback((deptVal: string) => {
+  // 메탈발주서(PO3): 결재완료/수신처 보관함 메탈발주서에서 도번에 해당하는 최신 품명, 규격, 단가 3개 자동 조회
+  const findLatestMetalInfoForDept = useCallback((deptVal: string) => {
     if (!deptVal || !deptVal.trim()) return null;
     const cleanDept = deptVal.trim().toLowerCase();
 
-    // 수신처 보관함 문서(stamps.final이 있거나 완료된 문서)를 최신순으로 정렬
+    // 결재완료 및 수신처 보관함의 메탈발주서 문서만 최신순으로 정렬 (타 발주서와 혼선 방지)
     const candidateDocs = [...items]
-      .filter(doc => !!doc.stamps?.final || doc.status === PurchaseOrderSubCategory.APPROVED)
+      .filter(doc => {
+        if (editingItemId && doc.id === editingItemId) return false;
+        const isMetalDoc =
+          doc.type === PurchaseOrderSubCategory.PO3 ||
+          doc.type === PurchaseOrderSubCategory.PO3_TEMP ||
+          doc.type === '메탈발주서';
+        if (!isMetalDoc) return false;
+        return !!doc.stamps?.final || doc.status === PurchaseOrderSubCategory.APPROVED;
+      })
       .sort((a, b) => {
         const timeA = new Date(a.stamps?.final?.timestamp || a.createdAt || a.date).getTime();
         const timeB = new Date(b.stamps?.final?.timestamp || b.createdAt || b.date).getTime();
@@ -477,16 +485,19 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
       if (doc.rows && Array.isArray(doc.rows)) {
         for (const r of doc.rows) {
           if ((r.dept || '').trim().toLowerCase() === cleanDept) {
-            const price = (r.unitPrice || '').toString().trim();
-            if (price && price !== '0') {
-              return price;
+            const itemName = (r.itemName || '').toString().trim();
+            const model = (r.model || '').toString().trim();
+            const rawPrice = (r.unitPrice || '').toString().trim();
+            const unitPrice = (rawPrice && rawPrice !== '0') ? rawPrice : '';
+            if (itemName || model || unitPrice) {
+              return { itemName, model, unitPrice };
             }
           }
         }
       }
     }
     return null;
-  }, [items]);
+  }, [items, editingItemId]);
 
   // 주문서(OrderView) 로직과 동일하게 Row 필드 변경 감지
   const updatePo2RowField = useCallback((rowId: string, field: keyof OrderRow, value: string) => {
@@ -522,11 +533,13 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
 
         const updatedRow = { ...row, [field]: finalValue, changedFields: updatedFields };
 
-        // 메탈발주서: 도번(dept) 입력 시 수신처보관함에서 최신 단가 자동 조회하여 반영
+        // 국내 메탈발주서(PO3): 도번(dept) 입력 시 최신 품명, 규격, 단가 3개만 자동 조회하여 반영
         if (field === 'dept' && isPO3Current && value.trim()) {
-          const matchedUnitPrice = findLatestUnitPriceForDept(value);
-          if (matchedUnitPrice) {
-            updatedRow.unitPrice = formatNumberWithCommas(matchedUnitPrice);
+          const matchedInfo = findLatestMetalInfoForDept(value);
+          if (matchedInfo) {
+            if (matchedInfo.itemName) updatedRow.itemName = matchedInfo.itemName;
+            if (matchedInfo.model) updatedRow.model = matchedInfo.model;
+            if (matchedInfo.unitPrice) updatedRow.unitPrice = formatNumberWithCommas(matchedInfo.unitPrice);
           }
         }
 
@@ -534,7 +547,7 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
       }
       return row;
     }));
-  }, [originalRejectedItem, editingItemId, items, sub, findLatestUnitPriceForDept]);
+  }, [originalRejectedItem, editingItemId, items, sub, findLatestMetalInfoForDept]);
 
   const isNoteChanged = useCallback((nIdx: number, field: keyof PurchaseOrderNote, current: any) => {
     if (!editingItemId || !originalRejectedItem || !originalRejectedItem.notes) return false;
@@ -735,11 +748,19 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
                 }
                 newRows[rIdx] = { ...newRows[rIdx], [field]: valToSet, changedFields: updatedFields };
 
-                // 메탈발주서: 도번(dept) 붙여넣기 시 수신처보관함에서 최신 단가 자동 조회 (단가가 비어있을 때)
-                if (field === 'dept' && isPO3Current && String(valToSet).trim() && !newRows[rIdx].unitPrice) {
-                  const matched = findLatestUnitPriceForDept(String(valToSet));
-                  if (matched) {
-                    newRows[rIdx].unitPrice = formatNumberWithCommas(matched);
+                // 국내 메탈발주서(PO3): 도번(dept) 붙여넣기 시 최신 품명, 규격, 단가 자동 조회 (각 칸이 비어있을 때만)
+                if (field === 'dept' && isPO3Current && String(valToSet).trim()) {
+                  const matchedInfo = findLatestMetalInfoForDept(String(valToSet));
+                  if (matchedInfo) {
+                    if (!newRows[rIdx].itemName && matchedInfo.itemName) {
+                      newRows[rIdx].itemName = matchedInfo.itemName;
+                    }
+                    if (!newRows[rIdx].model && matchedInfo.model) {
+                      newRows[rIdx].model = matchedInfo.model;
+                    }
+                    if (!newRows[rIdx].unitPrice && matchedInfo.unitPrice) {
+                      newRows[rIdx].unitPrice = formatNumberWithCommas(matchedInfo.unitPrice);
+                    }
                   }
                 }
               }
