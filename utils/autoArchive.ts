@@ -8,9 +8,11 @@ import {
   VietnamOrderItem,
   InjectionOrderSubCategory
 } from '../types';
-import { saveSingleDoc } from '../supabase';
+import { saveSingleDoc, deleteSingleDoc } from '../supabase';
 
 const TEN_DAYS_MS = 10 * 24 * 60 * 60 * 1000;
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+let isRejectedCleanupRunning = false;
 
 /**
  * 날짜 문자열을 Unix Timestamp(ms)로 안전하게 파싱합니다.
@@ -372,4 +374,193 @@ export const runTenDayAutoArchive = async (): Promise<{ updated: boolean; count:
   }
 
   return { updated: anyUpdated, count: totalArchivedCount };
+};
+
+/**
+ * 반송 처리된 시점 타임스탬프를 계산합니다. (rejectLog 우선, 누락 시 생성일 순)
+ */
+export const getDocRejectionMs = (doc: any): number | null => {
+  if (!doc) return null;
+
+  if (doc.rejectLog?.timestamp) {
+    const ms = parseAnyDateToMs(doc.rejectLog.timestamp);
+    if (ms) return ms;
+  }
+
+  if (doc.createdAt) {
+    const ms = parseAnyDateToMs(doc.createdAt);
+    if (ms) return ms;
+  }
+
+  if (doc.date) {
+    const ms = parseAnyDateToMs(doc.date);
+    if (ms) return ms;
+  }
+
+  if (doc.id) {
+    const ms = parseAnyDateToMs(doc.id);
+    if (ms) return ms;
+  }
+
+  return null;
+};
+
+/**
+ * 결재반송 후 7일이 경과되었는지 확인합니다.
+ */
+export const isRejectedOlderThanSevenDays = (doc: any): boolean => {
+  const rejectedMs = getDocRejectionMs(doc);
+  if (!rejectedMs) return false;
+  return (Date.now() - rejectedMs) >= SEVEN_DAYS_MS;
+};
+
+/**
+ * 결재반송 상태(주문서, 발주서, 사출발주서, VN베트남)에서 7일이 경과한 문서를 휴지통으로 자동 이동합니다.
+ * 휴지통으로 이동된 문서는 cleanExpiredTrash()에 의해 이동 시점 기준 7일 후 영구 삭제됩니다.
+ */
+export const runSevenDayRejectedToTrash = async (): Promise<{ updated: boolean; count: number }> => {
+  if (isRejectedCleanupRunning) {
+    return { updated: false, count: 0 };
+  }
+  isRejectedCleanupRunning = true;
+
+  let anyUpdated = false;
+  let totalTrashedCount = 0;
+
+  try {
+    // 1. 주문서 (Orders) 결재반송 7일 경과 건 -> 휴지통
+    try {
+      const ordersRaw = localStorage.getItem('ajin_orders');
+      if (ordersRaw) {
+        const orders: OrderItem[] = JSON.parse(ordersRaw);
+        const remainingOrders: OrderItem[] = [];
+        let ordersChanged = false;
+
+        for (const order of orders) {
+          if (order.status === OrderSubCategory.REJECTED && isRejectedOlderThanSevenDays(order)) {
+            try {
+              await deleteSingleDoc('orders', order.id, order, true);
+              ordersChanged = true;
+              anyUpdated = true;
+              totalTrashedCount++;
+              continue;
+            } catch (err) {
+              console.error('[7-Day Rejected Trash Error - Order]', order.id, err);
+            }
+          }
+          remainingOrders.push(order);
+        }
+
+        if (ordersChanged) {
+          localStorage.setItem('ajin_orders', JSON.stringify(remainingOrders));
+        }
+      }
+    } catch (err) {
+      console.error('[7-Day Rejected Trash Error - Orders]', err);
+    }
+
+    // 2. 발주서 (Purchase Orders) PO 결재반송 7일 경과 건 -> 휴지통
+    try {
+      const poRaw = localStorage.getItem('ajin_purchase_orders');
+      if (poRaw) {
+        const pOrders: PurchaseOrderItem[] = JSON.parse(poRaw);
+        const remainingPOs: PurchaseOrderItem[] = [];
+        let poChanged = false;
+
+        for (const po of pOrders) {
+          if (po.status === PurchaseOrderSubCategory.REJECTED && isRejectedOlderThanSevenDays(po)) {
+            try {
+              const tableName = po.code === 'INJECTION' ? 'Injection_Order' : 'purchase_orders';
+              await deleteSingleDoc(tableName, po.id, po, true);
+              poChanged = true;
+              anyUpdated = true;
+              totalTrashedCount++;
+              continue;
+            } catch (err) {
+              console.error('[7-Day Rejected Trash Error - PO]', po.id, err);
+            }
+          }
+          remainingPOs.push(po);
+        }
+
+        if (poChanged) {
+          localStorage.setItem('ajin_purchase_orders', JSON.stringify(remainingPOs));
+        }
+      }
+    } catch (err) {
+      console.error('[7-Day Rejected Trash Error - Purchase Orders]', err);
+    }
+
+    // 3. 사출발주서 (Injection Orders) 사출 반송 7일 경과 건 -> 휴지통
+    try {
+      const injRaw = localStorage.getItem('ajin_injection_orders');
+      if (injRaw) {
+        const injOrders: any[] = JSON.parse(injRaw);
+        const remainingInj: any[] = [];
+        let injChanged = false;
+
+        for (const inj of injOrders) {
+          if (inj.status === InjectionOrderSubCategory.REJECTED && isRejectedOlderThanSevenDays(inj)) {
+            try {
+              const isTakeInbox = String(inj.id || '').startsWith('inj-');
+              const tableName = isTakeInbox ? 'Injection_Take' : 'Injection_Order';
+              await deleteSingleDoc(tableName, inj.id, inj, true);
+              injChanged = true;
+              anyUpdated = true;
+              totalTrashedCount++;
+              continue;
+            } catch (err) {
+              console.error('[7-Day Rejected Trash Error - Injection]', inj.id, err);
+            }
+          }
+          remainingInj.push(inj);
+        }
+
+        if (injChanged) {
+          localStorage.setItem('ajin_injection_orders', JSON.stringify(remainingInj));
+        }
+      }
+    } catch (err) {
+      console.error('[7-Day Rejected Trash Error - Injection Orders]', err);
+    }
+
+    // 4. VN베트남 (Vietnam Orders) VN결재반송 7일 경과 건 -> 휴지통
+    try {
+      const vnRaw = localStorage.getItem('ajin_vietnam_orders');
+      if (vnRaw) {
+        const vnOrders: VietnamOrderItem[] = JSON.parse(vnRaw);
+        const remainingVn: VietnamOrderItem[] = [];
+        let vnChanged = false;
+
+        for (const vn of vnOrders) {
+          if (vn.status === VietnamSubCategory.REJECTED && isRejectedOlderThanSevenDays(vn)) {
+            try {
+              await deleteSingleDoc('vn_purchase_orders', vn.id, vn, true);
+              vnChanged = true;
+              anyUpdated = true;
+              totalTrashedCount++;
+              continue;
+            } catch (err) {
+              console.error('[7-Day Rejected Trash Error - VN]', vn.id, err);
+            }
+          }
+          remainingVn.push(vn);
+        }
+
+        if (vnChanged) {
+          localStorage.setItem('ajin_vietnam_orders', JSON.stringify(remainingVn));
+        }
+      }
+    } catch (err) {
+      console.error('[7-Day Rejected Trash Error - Vietnam Orders]', err);
+    }
+
+    if (anyUpdated) {
+      console.log(`[7-Day Rejected Auto Trash] Moved ${totalTrashedCount} rejected documents to Trash.`);
+    }
+
+    return { updated: anyUpdated, count: totalTrashedCount };
+  } finally {
+    isRejectedCleanupRunning = false;
+  }
 };

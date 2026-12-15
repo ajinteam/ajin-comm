@@ -3039,7 +3039,7 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
       <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 no-print mb-4">
         <div className="flex flex-wrap items-center gap-4">
           <button 
-            onClick={() => setView({ type: 'NATIONAL_INVOICE', sub: normalizeSub(formData.status || NationalInvoiceSubCategory.TEMPORARY) as NationalInvoiceSubCategory })}
+            onClick={() => setView({ type: 'NATIONAL_INVOICE', sub: editId ? (normalizeSub(formData.status || NationalInvoiceSubCategory.COMPLETED) as NationalInvoiceSubCategory) : NationalInvoiceSubCategory.COMPLETED })}
             className="flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 text-slate-600 rounded-xl font-bold text-sm hover:bg-slate-50 transition-all shadow-sm"
           >
             ← 닫기

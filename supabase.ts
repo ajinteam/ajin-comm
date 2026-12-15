@@ -224,7 +224,7 @@ export const saveRecipient = async (data: any) => {
 /**
  * 데이터 삭제 (휴지통 기능 탑재)
  */
-export const deleteSingleDoc = async (tableName: string, id: string, _doc?: any) => {
+export const deleteSingleDoc = async (tableName: string, id: string, _doc?: any, silent: boolean = false) => {
   if (!supabase) return;
   try {
     // 1. 휴지통 테이블로 이동 시도
@@ -289,7 +289,9 @@ export const deleteSingleDoc = async (tableName: string, id: string, _doc?: any)
     console.log(`[Cloud Sync] ${tableName} 삭제 성공: ${id}`);
   } catch (err: any) {
     console.error(`[Cloud Sync Delete Error] ${tableName}:`, err.message);
-    alert(`삭제에 실패했습니다:\n${err.message}`);
+    if (!silent) {
+      alert(`삭제에 실패했습니다:\n${err.message}`);
+    }
     throw err; // 상위 컴포넌트에서 에러를 인지할 수 있도록 예외 전달
   }
 };

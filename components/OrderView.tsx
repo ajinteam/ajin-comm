@@ -1539,7 +1539,7 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
               if (editingOrderId) {
                 setEditingOrderId(null); setOriginalRejectedOrder(null); setFormTitle(''); setFormRows(createInitialRows(6)); setFormUsageLocation('서울'); setFormSkipManager(false); setFormSkipHead(false); setMerges({}); setAligns({}); setBorders({}); setView({ type: 'ORDER', sub: OrderSubCategory.REJECTED }); 
               } else {
-                setView({ type: 'DASHBOARD' });
+                setView({ type: 'ORDER', sub: OrderSubCategory.APPROVED });
               }
             }} 
             className="flex items-center gap-2 px-5 py-2.5 bg-white border border-slate-300 rounded-2xl font-bold text-sm shadow-sm hover:bg-slate-50 transition-all active:scale-95"
@@ -1549,9 +1549,6 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
           </button>
           <button onClick={handleUndo} disabled={undoStack.length === 0} className={`flex items-center gap-2 px-5 py-2.5 rounded-2xl font-black text-sm shadow-xl transition-all active:scale-95 ${undoStack.length > 0 ? 'bg-slate-700 text-white hover:bg-slate-900' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}`}><svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" /></svg>되돌리기 ({undoStack.length})</button>
           {editingOrderId && <span className="bg-red-50 text-red-600 px-3 py-1 rounded-full text-xs font-black animate-pulse border border-red-200">반송 건 수정 중</span>}
-        </div>
-        <div className="flex gap-2">
-          <button onClick={() => { takeSnapshot(); setFormRows([...formRows, { id: Math.random().toString(36).substr(2, 9), dept: '', model: '', itemName: '', price: '', unitPrice: '', remarks: '' }]); }} className="px-4 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold hover:bg-slate-50">+ 행 추가</button>
         </div>
       </div>
       {selection && (

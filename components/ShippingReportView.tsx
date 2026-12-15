@@ -140,6 +140,12 @@ const ShippingReportView: React.FC<ShippingReportViewProps> = ({ sub, editId, cu
     setHistory([]);
   };
 
+  useEffect(() => {
+    if (normalizeSub(sub) === normalizeSub(ShippingReportSubCategory.CREATE) && !editId) {
+      handleCreateNew();
+    }
+  }, [sub, editId]);
+
   const handleEdit = (item: ShippingReportItem) => {
     const sanitizedItem: ShippingReportItem = JSON.parse(JSON.stringify(item));
     if (!sanitizedItem.rows) {
@@ -847,7 +853,15 @@ const ShippingReportView: React.FC<ShippingReportViewProps> = ({ sub, editId, cu
       <div className="bg-white min-h-screen p-4 md:p-8 space-y-6">
         <div className="flex flex-wrap justify-between items-center gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-200 no-print">
           <div className="flex items-center gap-4">
-            <button onClick={() => setActiveItem(null)} className="p-2 hover:bg-white rounded-full transition-colors">
+            <button
+              onClick={() => {
+                setActiveItem(null);
+                if (normalizeSub(sub) === normalizeSub(ShippingReportSubCategory.CREATE)) {
+                  setView({ type: 'SHIPPING_REPORT', sub: ShippingReportSubCategory.COMPLETED });
+                }
+              }}
+              className="p-2 hover:bg-white rounded-full transition-colors"
+            >
               <ArrowLeft className="w-6 h-6" />
             </button>
             <div>

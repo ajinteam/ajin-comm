@@ -524,24 +524,26 @@ function getGuideContent(view: ViewState, isKo: boolean): GuideContent {
       return isKo
         ? {
             title: '휴지통',
-            subtitle: '삭제 문서 임시 보관 및 복원 (2일 후 자동 영구삭제)',
+            subtitle: '삭제 문서 임시 보관 및 복원 (7일 후 자동 영구삭제)',
             sections: [
               {
-                heading: '복원 및 영구삭제',
+                heading: '복원 및 자동 정리',
                 items: [
-                  { label: '문서 복원 / 삭제', desc: '실수로 삭제한 문서를 복원하거나 즉시 영구 삭제할 수 있습니다. 보관 기간 2일이 지나면 자동 정리됩니다.' }
+                  { label: '문서 복원 / 영구 삭제', desc: '삭제된 문서를 복원하거나 즉시 영구 삭제할 수 있습니다. 휴지통 이동 후 7일이 지나면 자동으로 영구 삭제됩니다.' },
+                  { label: '결재반송 7일 자동 이동', desc: '주문서·발주서·사출·VN의 결재반송 문서는 반송 후 7일이 지나면 자동으로 휴지통으로 이동하며, 이후 휴지통에서 7일간 복구 가능합니다.' }
                 ]
               }
             ]
           }
         : {
             title: 'Trash',
-            subtitle: 'Deleted documents (auto-purged after 2 days)',
+            subtitle: 'Deleted documents (auto-purged after 7 days)',
             sections: [
               {
-                heading: 'Restore & Purge',
+                heading: 'Restore & Auto-Purge',
                 items: [
-                  { label: 'Restore or Delete', desc: 'Restore accidentally deleted documents within 2 days or purge them permanently.' }
+                  { label: 'Restore or Delete', desc: 'Restore deleted documents within 7 days or purge them permanently before automatic 7-day cleanup.' },
+                  { label: '7-Day Rejected Auto-Trash', desc: 'Rejected Order, PO, Injection, and VN documents move to Trash automatically after 7 days, then stay recoverable for another 7 days.' }
                 ]
               }
             ]

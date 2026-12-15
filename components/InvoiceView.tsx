@@ -1039,16 +1039,13 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
         <div className="flex justify-between items-center max-w-[210mm] mx-auto no-print px-4">
           <div className="flex items-center gap-4">
             <button 
-              onClick={() => setView({ type: 'INVOICE', sub: InvoiceSubCategory.SEOUL })}
+              onClick={() => setView({ type: 'INVOICE', sub: InvoiceSubCategory.COMPLETED })}
               className="flex items-center gap-2 px-5 py-2.5 bg-white border border-slate-300 rounded-2xl font-bold text-sm shadow-sm hover:bg-slate-50 transition-all active:scale-95"
             >
               
               ← 닫기
             </button>
             <button onClick={handleUndo} disabled={undoStack.length === 0} className={`flex items-center gap-2 px-5 py-2.5 rounded-2xl font-black text-sm shadow-xl transition-all active:scale-95 ${undoStack.length > 0 ? 'bg-slate-700 text-white hover:bg-slate-900' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}`}><svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" /></svg>되돌리기 ({undoStack.length})</button>
-          </div>
-          <div className="flex gap-2">
-            <button onClick={() => { takeSnapshot(); setFormRows([...formRows, { id: Math.random().toString(36).substr(2, 9), model: '', drawingNo: '', itemName: '', qty: '', qtyExtra: '', completionExtra: '', completionStatus: '', remarks: '' }]); }} className="px-4 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold hover:bg-slate-50">+ 행 추가</button>
           </div>
         </div>
         {selection && (

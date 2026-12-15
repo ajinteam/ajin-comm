@@ -27,7 +27,7 @@ import { InjectionSearchView } from './components/InjectionSearchView';
 import { StaleDraftModal } from './components/StaleDraftModal';
 import { PageGuideButton } from './components/PageGuideButton';
 import { pullStateFromCloud, pushStateToCloud, supabase, subscribeToRealtime, cleanExpiredTrash } from './supabase';
-import { runTenDayAutoArchive } from './utils/autoArchive';
+import { runTenDayAutoArchive, runSevenDayRejectedToTrash } from './utils/autoArchive';
 
 const App: React.FC = () => {
   const [currentUser, setCurrentUser] = useState<UserAccount | null>(null);
@@ -47,7 +47,10 @@ const App: React.FC = () => {
       // 10일 경과 결재완료/작성완료 문서 자동 이동/저장 실행
       await runTenDayAutoArchive().catch(err => console.error('[Auto Archive Failed]', err));
 
-      // 2일 경과 휴지통 아이템 자동 삭제 실행
+      // 7일 경과 결재반송 문서 자동 휴지통 이동 실행
+      await runSevenDayRejectedToTrash().catch(err => console.error('[7-Day Rejected Trash Failed]', err));
+
+      // 7일 경과 휴지통 아이템 자동 영구삭제 실행
       cleanExpiredTrash().catch(err => console.error('[Trash Auto Cleanup Failed]', err));
       
       const saved = localStorage.getItem('ajin_accounts');
@@ -88,6 +91,7 @@ const App: React.FC = () => {
       // 실시간 구독 설정
       channel = subscribeToRealtime(async () => {
         await runTenDayAutoArchive().catch(err => console.error('[Auto Archive Failed]', err));
+        await runSevenDayRejectedToTrash().catch(err => console.error('[7-Day Rejected Trash Failed]', err));
         setDataVersion(v => v + 1);
         // 계정 정보가 바뀌었을 수 있으므로 다시 로드
         const updatedAccounts = JSON.parse(localStorage.getItem('ajin_accounts') || '[]');
@@ -108,7 +112,9 @@ const App: React.FC = () => {
       setIsSyncing(true);
       const updated = await pullStateFromCloud();
       const autoRes = await runTenDayAutoArchive().catch(() => ({ updated: false, count: 0 }));
-      if (updated || autoRes?.updated) setDataVersion(v => v + 1);
+      const rejectedRes = await runSevenDayRejectedToTrash().catch(() => ({ updated: false, count: 0 }));
+      cleanExpiredTrash().catch(err => console.error('[Trash Auto Cleanup Failed]', err));
+      if (updated || autoRes?.updated || rejectedRes?.updated) setDataVersion(v => v + 1);
       setIsSyncing(false);
     };
 
