@@ -23,6 +23,7 @@ interface NoticeBoardViewProps {
 }
 
 export const NoticeBoardView: React.FC<NoticeBoardViewProps> = ({ currentUser }) => {
+  const isEn = !!currentUser.englishMode;
   const [messages, setMessages] = useState<NoticeMessage[]>([]);
   const [inputText, setInputText] = useState('');
   const [attachedFiles, setAttachedFiles] = useState<FileAttachment[]>([]);
@@ -349,7 +350,9 @@ export const NoticeBoardView: React.FC<NoticeBoardViewProps> = ({ currentUser })
       setUploadProgress(100);
     } catch (err: any) {
       console.error('File sync upload failed:', err);
-      alert(`[파일 업로드 실패]\n${err?.message || '업로드 중 오류가 발생했습니다. 파일 형식을 다시 확인해 주세요.'}`);
+      alert(isEn
+        ? `[File Upload Failed]\n${err?.message || 'Error uploading file. Please check file format.'}`
+        : `[파일 업로드 실패]\n${err?.message || '업로드 중 오류가 발생했습니다. 파일 형식을 다시 확인해 주세요.'}`);
     } finally {
       setTimeout(() => {
         setIsUploading(false);
@@ -497,7 +500,9 @@ export const NoticeBoardView: React.FC<NoticeBoardViewProps> = ({ currentUser })
         hint = '\n\n💡 해결방법: 테이블에 content 컬럼이 정의되어 있는지, 데이터 형식이 올바른지 확인해주세요.';
       }
 
-      alert(`[게시글 등록 실패]\n오류내용: ${errorMsg} ${errorCode}${errorDetails}${hint}`);
+      alert(isEn
+        ? `[Post Failed]\n${errorMsg} ${errorCode}${errorDetails}${hint}`
+        : `[게시글 등록 실패]\n오류내용: ${errorMsg} ${errorCode}${errorDetails}${hint}`);
     }
   };
 
@@ -540,7 +545,7 @@ export const NoticeBoardView: React.FC<NoticeBoardViewProps> = ({ currentUser })
   };
 
   const handleDeleteMessage = async (id: string, author: string, filesToClean?: FileAttachment[]) => {
-    if (!window.confirm('이 게시글을 정말 삭제하시겠습니까?')) return;
+    if (!window.confirm(isEn ? 'Are you sure you want to delete this post?' : '이 게시글을 정말 삭제하시겠습니까?')) return;
     if (!supabase) return;
     try {
       // 1. Delete associated files from Supabase Storage first
@@ -562,7 +567,9 @@ export const NoticeBoardView: React.FC<NoticeBoardViewProps> = ({ currentUser })
       fetchMessages();
     } catch (err: any) {
       console.error('Failed to delete message:', err);
-      alert(`[게시글 삭제 실패]\n오류내용: ${err?.message || '알 수 없는 오류'}`);
+      alert(isEn
+        ? `[Delete Failed]\n${err?.message || 'Unknown error'}`
+        : `[게시글 삭제 실패]\n오류내용: ${err?.message || '알 수 없는 오류'}`);
     }
   };
 
@@ -641,7 +648,7 @@ export const NoticeBoardView: React.FC<NoticeBoardViewProps> = ({ currentUser })
         </div>
         <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-full border border-slate-100 shadow-sm text-xs text-slate-500 font-bold">
           <span className="w-2.5 h-2.5 bg-emerald-500 rounded-full animate-ping"></span>
-          <span>공유 보드 가동 중</span>
+          <span>{isEn ? 'Shared Board Active' : '공유 보드 가동 중'}</span>
         </div>
       </div>
 
@@ -654,8 +661,8 @@ export const NoticeBoardView: React.FC<NoticeBoardViewProps> = ({ currentUser })
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
               </svg>
             </div>
-            <h3 className="text-sm font-black text-slate-700">게시판에 등록된 메시지가 없습니다</h3>
-            <p className="text-xs text-slate-400 mt-1 max-w-xs">첫 글을 작성하거나 이미지를 붙여넣어 이슈 내용을 등록해 보세요.</p>
+            <h3 className="text-sm font-black text-slate-700">{isEn ? 'No messages on the board yet' : '게시판에 등록된 메시지가 없습니다'}</h3>
+            <p className="text-xs text-slate-400 mt-1 max-w-xs">{isEn ? 'Write a post or paste an image to share an update.' : '첫 글을 작성하거나 이미지를 붙여넣어 이슈 내용을 등록해 보세요.'}</p>
           </div>
         ) : (
           Object.entries(messageGroups).map(([dateStr, items]) => (
@@ -709,7 +716,7 @@ export const NoticeBoardView: React.FC<NoticeBoardViewProps> = ({ currentUser })
                                           className="h-auto max-h-48 w-full object-cover hover:scale-105 transition-transform duration-300"
                                         />
                                         <div className="absolute inset-0 bg-black/40 opacity-0 group-hover/img:opacity-100 transition-opacity flex items-center justify-center pointer-events-none">
-                                          <span className="bg-black/60 text-white text-[9px] font-black px-2 py-0.5 rounded-full backdrop-blur-sm tracking-wide">🔍 크게보기</span>
+                                          <span className="bg-black/60 text-white text-[9px] font-black px-2 py-0.5 rounded-full backdrop-blur-sm tracking-wide">{isEn ? 'Zoom' : '🔍 크게보기'}</span>
                                         </div>
                                       </div>
                                       <a
@@ -722,7 +729,7 @@ export const NoticeBoardView: React.FC<NoticeBoardViewProps> = ({ currentUser })
                                         <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
                                         </svg>
-                                        <span>이미지 다운로드</span>
+                                        <span>{isEn ? 'Download Image' : '이미지 다운로드'}</span>
                                       </a>
                                     </div>
                                   );
@@ -736,7 +743,7 @@ export const NoticeBoardView: React.FC<NoticeBoardViewProps> = ({ currentUser })
                                     rel="noreferrer"
                                     download={file.name}
                                     className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100/90 hover:border-slate-300 transition-all w-full max-w-[320px] text-left group"
-                                    title={`${file.name} 다운로드`}
+                                    title={isEn ? `Download ${file.name}` : `${file.name} 다운로드`}
                                   >
                                     <span className="text-[11.5px] font-semibold truncate flex-1 leading-normal text-slate-700 group-hover:text-blue-600">
                                       {file.name}
@@ -765,7 +772,7 @@ export const NoticeBoardView: React.FC<NoticeBoardViewProps> = ({ currentUser })
                             <button
                               onClick={() => handleDeleteMessage(msg.id, msg.author, fileList)}
                               className="text-slate-400 hover:text-red-500 mt-1 cursor-pointer transition-all p-1 rounded-md hover:bg-slate-100 animate-in fade-in"
-                              title="삭제하기"
+                              title={isEn ? 'Delete' : '삭제하기'}
                             >
                               <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -789,7 +796,7 @@ export const NoticeBoardView: React.FC<NoticeBoardViewProps> = ({ currentUser })
         <div className="bg-blue-600 text-white font-bold text-xs py-2 px-6 flex items-center justify-between animate-pulse">
           <div className="flex items-center gap-2">
             <div className="w-3.5 h-3.5 border-2 border-white/20 border-t-white rounded-full animate-spin"></div>
-            <span>미디어를 업로드하고 데이터 크기를 최적화하는 중...</span>
+            <span>{isEn ? 'Uploading & optimizing media...' : '미디어를 업로드하고 데이터 크기를 최적화하는 중...'}</span>
           </div>
           <span>{uploadProgress}%</span>
         </div>
@@ -822,7 +829,7 @@ export const NoticeBoardView: React.FC<NoticeBoardViewProps> = ({ currentUser })
           onChange={handleInputChange}
           onKeyDown={handleKeyDown}
           onPaste={handlePaste}
-          placeholder="이곳에 공유할 공지나 메모 글을 남겨주세요. 클립보드 이미지 캡처 붙여넣기(Ctrl+V)도 가능합니다."
+          placeholder={isEn ? 'Write a notice or memo. Clipboard image paste (Ctrl+V) is also supported.' : '이곳에 공유할 공지나 메모 글을 남겨주세요. 클립보드 이미지 캡처 붙여넣기(Ctrl+V)도 가능합니다.'}
           className="w-full text-slate-700 min-h-[50px] max-h-[140px] p-3 text-sm rounded-2xl border border-slate-200 focus:outline-none focus:border-blue-500 bg-slate-50/50 resize-none custom-scrollbar"
         />
 
@@ -837,12 +844,12 @@ export const NoticeBoardView: React.FC<NoticeBoardViewProps> = ({ currentUser })
                 }
               }}
               className="flex items-center gap-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 shadow-sm cursor-pointer hover:scale-105 active:scale-95 transition-all shrink-0"
-              title="컴퓨터에서 파일(PDF, 엑셀, 사진) 선택하여 올리기"
+              title={isEn ? 'Attach file (PDF, Excel, Image)' : '컴퓨터에서 파일(PDF, 엑셀, 사진) 선택하여 올리기'}
             >
-              <span>📎 첨부파일</span>
+              <span>{isEn ? 'Attach File' : '📎 첨부파일'}</span>
             </button>
 
-            <span className="text-[10px] text-slate-400 font-bold select-none ml-2">Shift + Enter 로 줄바꿈</span>
+            <span className="text-[10px] text-slate-400 font-bold select-none ml-2">{isEn ? 'Shift + Enter for new line' : 'Shift + Enter 로 줄바꿈'}</span>
             
             <input
               type="file"
@@ -863,7 +870,7 @@ export const NoticeBoardView: React.FC<NoticeBoardViewProps> = ({ currentUser })
             disabled={!inputText.trim() && attachedFiles.length === 0}
             className="bg-blue-600 text-white font-black text-xs px-5 py-2.5 rounded-xl shadow-md cursor-pointer hover:bg-blue-700 hover:scale-105 active:scale-95 disabled:bg-slate-200 disabled:text-slate-400 disabled:scale-100 disabled:cursor-not-allowed transition-all"
           >
-            보내기
+            {isEn ? 'Send' : '보내기'}
           </button>
         </div>
       </div>

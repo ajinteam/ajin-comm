@@ -94,8 +94,17 @@ const App: React.FC = () => {
         await runSevenDayRejectedToTrash().catch(err => console.error('[7-Day Rejected Trash Failed]', err));
         setDataVersion(v => v + 1);
         // 계정 정보가 바뀌었을 수 있으므로 다시 로드
-        const updatedAccounts = JSON.parse(localStorage.getItem('ajin_accounts') || '[]');
+        const updatedAccounts: UserAccount[] = JSON.parse(localStorage.getItem('ajin_accounts') || '[]');
         setUserAccounts(updatedAccounts);
+        setCurrentUser(prev => {
+          if (!prev) return prev;
+          const fresh = updatedAccounts.find(a => a.loginId === prev.loginId);
+          if (fresh) {
+            localStorage.setItem('ajin_active_user', JSON.stringify(fresh));
+            return fresh;
+          }
+          return prev;
+        });
       });
     };
 
@@ -114,7 +123,26 @@ const App: React.FC = () => {
       const autoRes = await runTenDayAutoArchive().catch(() => ({ updated: false, count: 0 }));
       const rejectedRes = await runSevenDayRejectedToTrash().catch(() => ({ updated: false, count: 0 }));
       cleanExpiredTrash().catch(err => console.error('[Trash Auto Cleanup Failed]', err));
-      if (updated || autoRes?.updated || rejectedRes?.updated) setDataVersion(v => v + 1);
+      if (updated || autoRes?.updated || rejectedRes?.updated) {
+        setDataVersion(v => v + 1);
+      }
+      try {
+        const updatedAccounts: UserAccount[] = JSON.parse(localStorage.getItem('ajin_accounts') || '[]');
+        if (updatedAccounts.length > 0) {
+          setUserAccounts(updatedAccounts);
+          setCurrentUser(prev => {
+            if (!prev) return prev;
+            const fresh = updatedAccounts.find(a => a.loginId === prev.loginId);
+            if (fresh && JSON.stringify(fresh) !== JSON.stringify(prev)) {
+              localStorage.setItem('ajin_active_user', JSON.stringify(fresh));
+              return fresh;
+            }
+            return prev;
+          });
+        }
+      } catch (e) {
+        console.error('[Account Focus Sync Error]', e);
+      }
       setIsSyncing(false);
     };
 
@@ -212,11 +240,11 @@ const App: React.FC = () => {
     <div className="flex h-screen bg-slate-50 overflow-hidden relative">
       <Sidebar currentView={view} setView={handleSetView} user={currentUser} isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        <Header userName={currentUser.initials} isMaster={isMaster} onLogout={handleLogout} onSettings={() => isMaster && handleSetView({ type: 'SETTINGS' })} onHome={() => handleSetView({ type: 'DASHBOARD' })} onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)} isSyncing={isSyncing} />
+        <Header userName={currentUser.initials} isMaster={isMaster} isEnglish={!!currentUser.englishMode} onLogout={handleLogout} onSettings={() => isMaster && handleSetView({ type: 'SETTINGS' })} onHome={() => handleSetView({ type: 'DASHBOARD' })} onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)} isSyncing={isSyncing} />
         <main className="flex-1 overflow-y-auto p-2 md:p-10 landscape:p-4 landscape:md:p-6 custom-scrollbar">
           <div className="max-w-7xl mx-auto w-full">
             <div className="no-print mb-2 flex items-center justify-start">
-              <PageGuideButton currentView={view} userInitials={currentUser.initials} />
+              <PageGuideButton currentView={view} userInitials={currentUser.initials} englishMode={!!currentUser.englishMode} />
             </div>
             {view.type === 'DASHBOARD' && <Dashboard user={currentUser} setView={handleSetView} dataVersion={dataVersion} />}
             {view.type === 'ORDER' && <OrderView key={`order-${view.sub}`} sub={view.sub} currentUser={currentUser} userAccounts={userAccounts} setView={handleSetView} dataVersion={dataVersion} />}

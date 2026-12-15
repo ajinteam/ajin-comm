@@ -12,15 +12,17 @@ interface SettingsViewProps {
 const SettingsView: React.FC<SettingsViewProps> = ({ accounts, onUpdate, setView }) => {
   const [newId, setNewId] = useState('');
   const [newInitials, setNewInitials] = useState('');
+  const [newEnglishMode, setNewEnglishMode] = useState(false);
   const [selectedMenus, setSelectedMenus] = useState<string[]>([]);
   
   // Edit & Delete state
   const [editingId, setEditingId] = useState<string | null>(null);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
-  const [editForm, setEditForm] = useState<{loginId: string, initials: string, allowedMenus: string[]}>({
+  const [editForm, setEditForm] = useState<{loginId: string, initials: string, allowedMenus: string[], englishMode: boolean}>({
     loginId: '',
     initials: '',
-    allowedMenus: []
+    allowedMenus: [],
+    englishMode: false
   });
 
   const allMenus = [
@@ -69,7 +71,8 @@ const SettingsView: React.FC<SettingsViewProps> = ({ accounts, onUpdate, setView
       loginId: trimmedId,
       initials: trimmedInit,
       createdAt: new Date().toISOString(),
-      allowedMenus: selectedMenus
+      allowedMenus: selectedMenus,
+      englishMode: newEnglishMode
     };
 
     onUpdate([...accounts, newAccount]);
@@ -79,12 +82,14 @@ const SettingsView: React.FC<SettingsViewProps> = ({ accounts, onUpdate, setView
       id: newAccount.id,
       name: newAccount.loginId,
       tel: newAccount.initials,
+      fax: newAccount.englishMode ? 'EN' : '',
       remark: JSON.stringify(newAccount.allowedMenus),
       category: 'ACCOUNT'
     });
 
     setNewId('');
     setNewInitials('');
+    setNewEnglishMode(false);
     setSelectedMenus([]);
     alert('새 사용자가 등록되었습니다.');
   };
@@ -99,7 +104,8 @@ const SettingsView: React.FC<SettingsViewProps> = ({ accounts, onUpdate, setView
     setEditForm({
       loginId: acc.loginId,
       initials: acc.initials,
-      allowedMenus: acc.allowedMenus || []
+      allowedMenus: acc.allowedMenus || [],
+      englishMode: !!acc.englishMode
     });
   };
 
@@ -117,7 +123,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({ accounts, onUpdate, setView
     }
 
     const updated = accounts.map(a => 
-      a.id === id ? { ...a, loginId: trimmedId, initials: trimmedInit, allowedMenus: editForm.allowedMenus } : a
+      a.id === id ? { ...a, loginId: trimmedId, initials: trimmedInit, allowedMenus: editForm.allowedMenus, englishMode: editForm.englishMode } : a
     );
 
     onUpdate(updated);
@@ -129,6 +135,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({ accounts, onUpdate, setView
         id: updatedAcc.id,
         name: updatedAcc.loginId,
         tel: updatedAcc.initials,
+        fax: updatedAcc.englishMode ? 'EN' : '',
         remark: JSON.stringify(updatedAcc.allowedMenus),
         category: 'ACCOUNT'
       });
@@ -204,6 +211,24 @@ const SettingsView: React.FC<SettingsViewProps> = ({ accounts, onUpdate, setView
               </div>
             </div>
 
+            <div className="flex items-center justify-between bg-white px-4 py-3 rounded-xl border border-blue-200">
+              <div>
+                <p className="text-sm font-bold text-slate-800">영문 UI 사용 (English Interface)</p>
+                <p className="text-xs text-slate-500">체크 시 이 계정으로 로그인하면 사이드바, 대시보드, 버튼, 알림창이 영어로 표시됩니다.</p>
+              </div>
+              <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={newEnglishMode}
+                  onChange={(e) => setNewEnglishMode(e.target.checked)}
+                  className="w-4 h-4 accent-blue-600 rounded"
+                />
+                <span className={`text-xs font-black px-2.5 py-1 rounded-md border ${newEnglishMode ? 'bg-blue-600 text-white border-blue-600' : 'bg-slate-50 text-slate-500 border-slate-200'}`}>
+                  {newEnglishMode ? 'English ON' : '한국어 기본'}
+                </span>
+              </label>
+            </div>
+
             <div>
               <p className="text-sm font-semibold text-blue-900 mb-3">접근 가능 메뉴 설정 (메인 카테고리를 해제하면 전체 메뉴가 숨겨집니다)</p>
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
@@ -255,7 +280,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({ accounts, onUpdate, setView
                   <tr key={acc.id} className="hover:bg-slate-50/50 transition-colors">
                     <td className="px-8 py-6">
                       {isEditing ? (
-                        <div className="space-y-2 max-w-[150px]">
+                        <div className="space-y-2 max-w-[180px]">
                           <input 
                             className="w-full px-3 py-1.5 border rounded-lg text-sm font-bold" 
                             value={editForm.loginId} 
@@ -266,10 +291,24 @@ const SettingsView: React.FC<SettingsViewProps> = ({ accounts, onUpdate, setView
                             value={editForm.initials} 
                             onChange={(e) => setEditForm({...editForm, initials: e.target.value})}
                           />
+                          <label className="flex items-center gap-2 pt-1 cursor-pointer select-none">
+                            <input
+                              type="checkbox"
+                              checked={editForm.englishMode}
+                              onChange={(e) => setEditForm({...editForm, englishMode: e.target.checked})}
+                              className="w-3.5 h-3.5 accent-blue-600"
+                            />
+                            <span className="text-[11px] font-bold text-slate-700">영문 UI (English)</span>
+                          </label>
                         </div>
                       ) : (
                         <div className="flex flex-col">
-                          <span className="text-base font-black text-slate-900 tracking-tight">{acc.loginId}</span>
+                          <div className="flex items-center gap-2">
+                            <span className="text-base font-black text-slate-900 tracking-tight">{acc.loginId}</span>
+                            {acc.englishMode && (
+                              <span className="px-1.5 py-0.5 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded text-[10px] font-black">EN UI</span>
+                            )}
+                          </div>
                           <span className="text-sm text-blue-600 font-bold">{acc.initials}</span>
                         </div>
                       )}

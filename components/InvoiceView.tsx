@@ -136,7 +136,25 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
 
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
+  const isEn = !!currentUser.englishMode;
   const isMaster = currentUser.loginId === 'AJ5200';
+
+  const getInvoiceSubLabel = (s: string) => {
+    if (!isEn) return s;
+    switch (s) {
+      case InvoiceSubCategory.CREATE: return 'Create Delivery Invoice';
+      case InvoiceSubCategory.TEMPORARY: return 'Temp Drafts';
+      case InvoiceSubCategory.COMPLETED: return 'Invoice Completed';
+      case InvoiceSubCategory.SEOUL: return 'Seoul (Invoice)';
+      case InvoiceSubCategory.DAECHEON: return 'Daecheon (Invoice)';
+      case InvoiceSubCategory.VIETNAM: return 'Vietnam (Invoice)';
+      default: return s;
+    }
+  };
+  const getLocationLabel = (loc: string) => {
+    if (isEn) return loc === 'SEOUL' ? 'Seoul' : loc === 'DAECHEON' ? 'Daecheon' : 'Vietnam';
+    return loc === 'SEOUL' ? '서울' : loc === 'DAECHEON' ? '대천' : '베트남';
+  };
 
   const [modal, setModal] = useState<{
     type: 'DELETE' | 'ADD_ROW_CONFIRM' | 'DELETE_SAVED' | 'ALERT' | 'DELETE_FILE';
@@ -687,7 +705,7 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
     if (activeRows.length === 0) return;
 
     setModal({
-      type: 'ADD_ROW_CONFIRM', message: '모든 품목의 수량을 확인하셨습니까?',
+      type: 'ADD_ROW_CONFIRM', message: isEn ? 'Have you verified the quantities of all items?' : '모든 품목의 수량을 확인하셨습니까?',
       onConfirm: () => {
         const currentFullList = JSON.parse(localStorage.getItem('ajin_invoices') || '[]');
         let allConfirmed = false;
@@ -724,7 +742,7 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
         }
 
         if (allConfirmed) {
-          setModal({ type: 'ALERT', message: '모든 확인이 완료되어 해당 수신처 폴더로 저장(분류)되었습니다.', onConfirm: () => { setModal(null); setActiveInvoice(null); } });
+          setModal({ type: 'ALERT', message: isEn ? 'All items confirmed and archived to the destination folder.' : '모든 확인이 완료되어 해당 수신처 폴더로 저장(분류)되었습니다.', onConfirm: () => { setModal(null); setActiveInvoice(null); } });
         } else {
           const currentActive = finalUpdated.find((i: InvoiceItem) => i.id === activeInvoice.id);
           if (currentActive) setActiveInvoice(currentActive);
@@ -738,7 +756,7 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
   const handleDeleteSavedRow = (rowId: string, index: number) => {
     if (sub === InvoiceSubCategory.CREATE) return;
     setModal({
-      type: 'DELETE_SAVED', id: rowId, index: index, message: '수정 하시겠습니까?',
+      type: 'DELETE_SAVED', id: rowId, index: index, message: isEn ? 'Do you want to modify this item row?' : '수정 하시겠습니까?',
       onConfirm: () => {
         takeSnapshot();
         const currentFullList = JSON.parse(localStorage.getItem('ajin_invoices') || '[]');
@@ -763,7 +781,7 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
 
   const handleCreateSubmit = (isTemp: boolean = false) => {
     const validRows = (activeInvoice ? activeInvoice.rows : formRows).filter(r => !r.isDeleted && (r.model.trim() || r.itemName.trim()));
-    if (validRows.length === 0) { setModal({ type: 'ALERT', message: '입력된 내용이 없습니다.' }); return; }
+    if (validRows.length === 0) { setModal({ type: 'ALERT', message: isEn ? 'No item entries found.' : '입력된 내용이 없습니다.' }); return; }
     const firstRow = validRows[0];
     const newTitle = `${firstRow.model} ${firstRow.itemName}`.trim() || '무제 송장';
     
@@ -797,7 +815,7 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
     }
 
     setFormRows(createInitialRows(10)); setFormCargo(''); setFormWeight(''); setFormBoxQty(''); setFormDate(new Date().toLocaleDateString('ko-KR')); setMerges({}); setAligns({}); setBorders({}); setUndoStack([]); setSelection(null); setModal(null);
-    alert(isTemp ? '임시 저장이 완료되었습니다.' : '송장 작성이 완료되었습니다.');
+    alert(isTemp ? (isEn ? 'Saved as temporary draft.' : '임시 저장이 완료되었습니다.') : (isEn ? 'Invoice submitted successfully.' : '송장 작성이 완료되었습니다.'));
     setView({ type: 'INVOICE', sub: isTemp ? InvoiceSubCategory.TEMPORARY : InvoiceSubCategory.COMPLETED }); 
   };
 
@@ -806,14 +824,14 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
     const isAuthor = itemToDelete && itemToDelete.isTemporary && (itemToDelete.authorId || '').toUpperCase() === (currentUser?.initials || '').toUpperCase();
     if (!isMaster && !isAuthor) return;
     
-    if (!confirm('정말로 삭제하시겠습니까? 삭제된 문서는 휴지통으로 이동합니다.')) return;
+    if (!confirm(isEn ? 'Are you sure you want to delete? Deleted items move to Trash.' : '정말로 삭제하시겠습니까? 삭제된 문서는 휴지통으로 이동합니다.')) return;
 
     try {
       await deleteSingleDoc('invoices', invoiceId, itemToDelete);
       const filtered = invoices.filter(inv => inv.id !== invoiceId);
       saveInvoices(filtered); 
       setModal(null); setActiveInvoice(null);
-      alert('삭제되어 휴지통으로 이동했습니다.');
+      alert(isEn ? 'Moved to Trash.' : '삭제되어 휴지통으로 이동했습니다.');
     } catch (e) {
       console.error('[Delete Failed]', e);
     }
@@ -891,7 +909,7 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
                     className="bg-blue-600 text-white px-4 py-1 rounded-lg text-[10px] font-bold hover:bg-blue-700 transition-all shadow-sm flex items-center gap-1 w-fit"
                   >
                     <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" /></svg>
-                    수량 확인 완료
+                    {isEn ? 'Confirm All Quantities' : '수량 확인 완료'}
                   </button>
                 </div>
               )}
@@ -972,7 +990,7 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
                     <td className="border border-slate-900 p-1 text-center no-print align-middle whitespace-nowrap">
                       {isReadOnly && !isTempDoc ? (
                         <div className="flex flex-col items-center gap-1">
-                          {(row.model || row.itemName) && !row.isDeleted && <button onClick={() => handleDeleteSavedRow(row.id, idx)} className="px-1.5 py-0.5 rounded text-[8px] md:text-[9px] font-bold bg-red-50 text-red-500 hover:bg-red-500 hover:text-white transition-all">수정</button>}
+                          {(row.model || row.itemName) && !row.isDeleted && <button onClick={() => handleDeleteSavedRow(row.id, idx)} className="px-1.5 py-0.5 rounded text-[8px] md:text-[9px] font-bold bg-red-50 text-red-500 hover:bg-red-500 hover:text-white transition-all">{isEn ? 'Modify' : '수정'}</button>}
                           {row.modLog && (
                             <div className="text-[7px] md:text-[8px] text-slate-500 leading-tight font-sans">
                               <span className="font-bold">{row.modLog.type === 'DELETE' ? 'DEL' : 'MOD'}:</span> {row.modLog.userId}<br/>{formatCompletionDate(row.modLog.timestamp, isVietnam)}
@@ -981,8 +999,8 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
                         </div>
                       ) : (
                         <div className="flex items-center justify-center gap-1">
-                          <button onClick={() => handleInsertRow(idx)} className="w-5 h-5 flex items-center justify-center bg-blue-50 text-blue-600 rounded-full hover:bg-blue-600 hover:text-white transition-all text-xs font-bold" title="행 삽입">+</button>
-                          <button onClick={() => handleDeleteTableRow(idx)} className="w-5 h-5 flex items-center justify-center bg-red-50 text-red-600 rounded-full hover:bg-red-600 hover:text-white transition-all text-xs font-bold" title="행 삭제">-</button>
+                          <button onClick={() => handleInsertRow(idx)} className="w-5 h-5 flex items-center justify-center bg-blue-50 text-blue-600 rounded-full hover:bg-blue-600 hover:text-white transition-all text-xs font-bold" title={isEn ? 'Insert Row' : '행 삽입'}>+</button>
+                          <button onClick={() => handleDeleteTableRow(idx)} className="w-5 h-5 flex items-center justify-center bg-red-50 text-red-600 rounded-full hover:bg-red-600 hover:text-white transition-all text-xs font-bold" title={isEn ? 'Delete Row' : '행 삭제'}>-</button>
                         </div>
                       )}
                     </td>
@@ -1003,8 +1021,8 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
 
           {stamps && (
             <div className="mt-8 flex flex-wrap justify-end items-center gap-4 md:gap-6 text-[9px] md:text-[10px] no-print">
-              {stamps.writer && <div className="flex items-center gap-2"><span className="text-slate-400 font-bold uppercase">작성:</span><span className="text-blue-600 font-black">{stamps.writer.userId}</span><span className="text-slate-400 whitespace-nowrap">{formatCompletionDate(stamps.writer.timestamp, isVietnam)}</span></div>}
-              {stamps.final && <div className="flex items-center gap-2 border-l border-slate-200 pl-4"><span className="text-slate-400 font-bold uppercase">확인:</span><span className="text-emerald-600 font-black">{stamps.final.userId}</span><span className="text-slate-400 whitespace-nowrap">{formatCompletionDate(stamps.final.timestamp, isVietnam)}</span></div>}
+              {stamps.writer && <div className="flex items-center gap-2"><span className="text-slate-400 font-bold uppercase">{isEn ? 'Writer:' : '작성:'}</span><span className="text-blue-600 font-black">{stamps.writer.userId}</span><span className="text-slate-400 whitespace-nowrap">{formatCompletionDate(stamps.writer.timestamp, isVietnam)}</span></div>}
+              {stamps.final && <div className="flex items-center gap-2 border-l border-slate-200 pl-4"><span className="text-slate-400 font-bold uppercase">{isEn ? 'Confirmed:' : '확인:'}</span><span className="text-emerald-600 font-black">{stamps.final.userId}</span><span className="text-slate-400 whitespace-nowrap">{formatCompletionDate(stamps.final.timestamp, isVietnam)}</span></div>}
             </div>
           )}
 
@@ -1012,8 +1030,8 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
 
           {(!isReadOnly || isTempDoc) && (
             <div className="mt-8 md:mt-12 flex justify-center gap-4 no-print pb-8">
-              <button onClick={() => handleCreateSubmit(true)} className="px-10 md:px-16 py-3 md:py-4 bg-slate-400 text-white rounded-xl font-black text-lg md:text-xl hover:bg-slate-500 shadow-xl transition-all active:scale-95">임 시 저 장</button>
-              <button onClick={() => handleCreateSubmit(false)} className="px-10 md:px-16 py-3 md:py-4 bg-slate-900 text-white rounded-xl font-black text-lg md:text-xl hover:bg-blue-600 shadow-2xl transition-all active:scale-95">작 성 완 료</button>
+              <button onClick={() => handleCreateSubmit(true)} className="px-10 md:px-16 py-3 md:py-4 bg-slate-400 text-white rounded-xl font-black text-lg md:text-xl hover:bg-slate-500 shadow-xl transition-all active:scale-95">{isEn ? 'Save Draft' : '임 시 저 장'}</button>
+              <button onClick={() => handleCreateSubmit(false)} className="px-10 md:px-16 py-3 md:py-4 bg-slate-900 text-white rounded-xl font-black text-lg md:text-xl hover:bg-blue-600 shadow-2xl transition-all active:scale-95">{isEn ? 'Submit Invoice' : '작 성 완 료'}</button>
             </div>
           )}
         </div>
@@ -1021,10 +1039,10 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
         {modal && (
           <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[9999] p-4 no-print">
             <div className="bg-white rounded-2xl shadow-2xl p-6 md:p-8 max-w-sm w-full border border-slate-200 animate-in fade-in zoom-in duration-200">
-              <h3 className={`text-lg md:text-xl font-black mb-4 ${modal.type === 'DELETE' || modal.type === 'DELETE_SAVED' || modal.type === 'DELETE_FILE' ? 'text-red-600' : 'text-slate-900'} text-center`}>{modal.type === 'ALERT' ? '알림' : '확인'}</h3>
+              <h3 className={`text-lg md:text-xl font-black mb-4 ${modal.type === 'DELETE' || modal.type === 'DELETE_SAVED' || modal.type === 'DELETE_FILE' ? 'text-red-600' : 'text-slate-900'} text-center`}>{modal.type === 'ALERT' ? (isEn ? 'Notice' : '알림') : (isEn ? 'Confirm' : '확인')}</h3>
               <p className="text-slate-600 mb-8 font-medium leading-relaxed text-sm md:text-base text-center">{modal.message}</p>
               <div className="flex gap-3">
-                {modal.type === 'ALERT' ? <button onClick={() => { if (modal.onConfirm) modal.onConfirm(); else setModal(null); }} className="flex-1 py-3 bg-slate-900 text-white rounded-xl font-bold hover:bg-slate-800 transition-all">확인</button> : <><button onClick={() => setModal(null)} className="flex-1 py-3 bg-slate-100 text-slate-600 rounded-xl font-bold hover:bg-slate-200 transition-all">취소</button><button onClick={() => modal.onConfirm && modal.onConfirm()} className={`flex-1 py-3 text-white rounded-xl font-bold transition-all shadow-lg ${(modal.type || '').includes('DELETE') || modal.type === 'DELETE_SAVED' || modal.type === 'DELETE_FILE' ? 'bg-red-600 hover:bg-red-700 shadow-red-100' : 'bg-blue-600 hover:bg-blue-700 shadow-blue-100'}`}>확인</button></>}
+                {modal.type === 'ALERT' ? <button onClick={() => { if (modal.onConfirm) modal.onConfirm(); else setModal(null); }} className="flex-1 py-3 bg-slate-900 text-white rounded-xl font-bold hover:bg-slate-800 transition-all">{isEn ? 'OK' : '확인'}</button> : <><button onClick={() => setModal(null)} className="flex-1 py-3 bg-slate-100 text-slate-600 rounded-xl font-bold hover:bg-slate-200 transition-all">{isEn ? 'Cancel' : '취소'}</button><button onClick={() => modal.onConfirm && modal.onConfirm()} className={`flex-1 py-3 text-white rounded-xl font-bold transition-all shadow-lg ${(modal.type || '').includes('DELETE') || modal.type === 'DELETE_SAVED' || modal.type === 'DELETE_FILE' ? 'bg-red-600 hover:bg-red-700 shadow-red-100' : 'bg-blue-600 hover:bg-blue-700 shadow-blue-100'}`}>{isEn ? 'Confirm' : '확인'}</button></>}
               </div>
             </div>
           </div>
@@ -1043,9 +1061,9 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
               className="flex items-center gap-2 px-5 py-2.5 bg-white border border-slate-300 rounded-2xl font-bold text-sm shadow-sm hover:bg-slate-50 transition-all active:scale-95"
             >
               
-              ← 닫기
+              {isEn ? '← Close' : '← 닫기'}
             </button>
-            <button onClick={handleUndo} disabled={undoStack.length === 0} className={`flex items-center gap-2 px-5 py-2.5 rounded-2xl font-black text-sm shadow-xl transition-all active:scale-95 ${undoStack.length > 0 ? 'bg-slate-700 text-white hover:bg-slate-900' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}`}><svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" /></svg>되돌리기 ({undoStack.length})</button>
+            <button onClick={handleUndo} disabled={undoStack.length === 0} className={`flex items-center gap-2 px-5 py-2.5 rounded-2xl font-black text-sm shadow-xl transition-all active:scale-95 ${undoStack.length > 0 ? 'bg-slate-700 text-white hover:bg-slate-900' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}`}><svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" /></svg>{isEn ? `Undo (${undoStack.length})` : `되돌리기 (${undoStack.length})`}</button>
           </div>
         </div>
         {selection && (
@@ -1056,12 +1074,12 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
             <span 
               onMouseDown={handleToolMouseDown}
               className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-2 border-r border-slate-100 cursor-move select-none active:text-blue-600 transition-colors"
-              title="드래그하여 이동"
+              title={isEn ? 'Drag to move' : '드래그하여 이동'}
             >
               Cell Tools (F4: Merge, Del: Clear)
             </span>
-            <button onClick={handleMerge} className="px-3 py-1.5 bg-blue-600 text-white rounded-lg text-xs font-bold hover:bg-blue-700 shadow-sm transition-all whitespace-nowrap">셀 병합</button>
-            <button onClick={handleUnmerge} className="px-3 py-1.5 bg-slate-100 text-slate-600 rounded-lg text-xs font-bold hover:bg-slate-200 shadow-sm transition-all whitespace-nowrap">병합 해제</button>
+            <button onClick={handleMerge} className="px-3 py-1.5 bg-blue-600 text-white rounded-lg text-xs font-bold hover:bg-blue-700 shadow-sm transition-all whitespace-nowrap">{isEn ? 'Merge Cells' : '셀 병합'}</button>
+            <button onClick={handleUnmerge} className="px-3 py-1.5 bg-slate-100 text-slate-600 rounded-lg text-xs font-bold hover:bg-slate-200 shadow-sm transition-all whitespace-nowrap">{isEn ? 'Unmerge' : '병합 해제'}</button>
             <div className="h-6 w-[1px] bg-slate-200 mx-1"></div>
             <div className="flex bg-slate-100 p-1 rounded-lg">
               <button onClick={() => handleAlign('left')} className="p-1.5 hover:bg-white rounded transition-all"><svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M3 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 5a1 1 0 011-1h6a1 1 0 110 2H4a1 1 0 01-1-1zm0 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z" clipRule="evenodd" /></svg></button>
@@ -1071,15 +1089,15 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
             <div className="h-6 w-[1px] bg-slate-200 mx-1"></div>
             <div className="flex bg-slate-100 p-1 rounded-lg gap-1">
               <select value={activeBorderStyle} onChange={(e) => setActiveBorderStyle(e.target.value)} className="text-[10px] font-bold bg-white border border-slate-200 rounded px-1 outline-none">
-                <option value="solid">실선</option>
-                <option value="dotted">점선</option>
-                <option value="none">선없음</option>
+                <option value="solid">{isEn ? 'Solid' : '실선'}</option>
+                <option value="dotted">{isEn ? 'Dotted' : '점선'}</option>
+                <option value="none">{isEn ? 'None' : '선없음'}</option>
               </select>
-              <button onClick={() => handleBorderApply('outer', activeBorderStyle)} className="px-2 py-1 bg-white hover:bg-blue-50 text-[10px] font-bold border border-slate-200 rounded transition-all shadow-sm">외측</button>
-              <button onClick={() => handleBorderApply('inner', activeBorderStyle)} className="px-2 py-1 bg-white hover:bg-blue-50 text-[10px] font-bold border border-slate-200 rounded transition-all shadow-sm">내측</button>
+              <button onClick={() => handleBorderApply('outer', activeBorderStyle)} className="px-2 py-1 bg-white hover:bg-blue-50 text-[10px] font-bold border border-slate-200 rounded transition-all shadow-sm">{isEn ? 'Outer' : '외측'}</button>
+              <button onClick={() => handleBorderApply('inner', activeBorderStyle)} className="px-2 py-1 bg-white hover:bg-blue-50 text-[10px] font-bold border border-slate-200 rounded transition-all shadow-sm">{isEn ? 'Inner' : '내측'}</button>
             </div>
             <div className="h-6 w-[1px] bg-slate-200 mx-1"></div>
-            <button onClick={handleClearSelectionText} className="px-3 py-1.5 bg-red-50 text-red-600 rounded-lg text-xs font-bold hover:bg-red-600 hover:text-white transition-all whitespace-nowrap">글자 삭제 (Del)</button>
+            <button onClick={handleClearSelectionText} className="px-3 py-1.5 bg-red-50 text-red-600 rounded-lg text-xs font-bold hover:bg-red-600 hover:text-white transition-all whitespace-nowrap">{isEn ? 'Clear Text (Del)' : '글자 삭제 (Del)'}</button>
             <button onClick={() => setSelection(null)} className="p-1 text-slate-400 hover:text-slate-900 ml-2"><svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M6 18L18 6M6 6l12 12"/></svg></button>
           </div>
         )}
@@ -1124,9 +1142,9 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
       <div className="py-4 md:py-8 bg-slate-200 min-h-screen">
         <div className="max-w-[1400px] mx-auto mb-4 md:mb-6 flex flex-col md:flex-row justify-between items-center px-4 no-print gap-4">
           <div className="flex gap-2">
-            <button onClick={() => setActiveInvoice(null)} className="bg-white px-4 md:px-6 py-2.5 md:py-3 rounded-xl font-bold shadow-lg hover:bg-slate-50 border border-slate-300 transition-all flex items-center gap-2 text-sm">← 닫기</button>
+            <button onClick={() => setActiveInvoice(null)} className="bg-white px-4 md:px-6 py-2.5 md:py-3 rounded-xl font-bold shadow-lg hover:bg-slate-50 border border-slate-300 transition-all flex items-center gap-2 text-sm">{isEn ? '← Close' : '← 닫기'}</button>
             {(isMaster || (activeInvoice.isTemporary && (activeInvoice.authorId || '').toUpperCase() === (currentUser?.initials || '').toUpperCase())) && (
-              <button onClick={() => setModal({ type: 'DELETE_FILE', message: '해당 송장 파일을 영구 삭제하시겠습니까? (복구 불가)', onConfirm: () => handleFileDelete(activeInvoice.id) })} className="bg-red-50 text-red-600 px-4 md:px-6 py-2.5 md:py-3 rounded-xl font-bold shadow-lg hover:bg-red-600 hover:text-white transition-all flex items-center gap-2 text-sm">삭제</button>
+              <button onClick={() => setModal({ type: 'DELETE_FILE', message: isEn ? 'Permanently delete this invoice file? (Cannot be undone)' : '해당 송장 파일을 영구 삭제하시겠습니까? (복구 불가)', onConfirm: () => handleFileDelete(activeInvoice.id) })} className="bg-red-50 text-red-600 px-4 md:px-6 py-2.5 md:py-3 rounded-xl font-bold shadow-lg hover:bg-red-600 hover:text-white transition-all flex items-center gap-2 text-sm">{isEn ? 'Delete' : '삭제'}</button>
             )}
             <button onClick={handleUndo} disabled={undoStack.length === 0} className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-black text-xs shadow-xl transition-all ${undoStack.length > 0 ? 'bg-slate-700 text-white hover:bg-slate-900' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}`}>Undo ({undoStack.length})</button>
           </div>
@@ -1138,12 +1156,12 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
               <span 
                 onMouseDown={handleToolMouseDown}
                 className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-2 border-r border-slate-100 cursor-move select-none active:text-blue-600 transition-colors"
-                title="드래그하여 이동"
+                title={isEn ? 'Drag to move' : '드래그하여 이동'}
               >
                 Cell Tools (F4: Merge, Del: Clear)
               </span>
-              <button onClick={handleMerge} className="px-3 py-1.5 bg-blue-600 text-white rounded-lg text-xs font-bold hover:bg-blue-700 shadow-sm transition-all whitespace-nowrap">셀 병합</button>
-              <button onClick={handleUnmerge} className="px-3 py-1.5 bg-slate-100 text-slate-600 rounded-lg text-xs font-bold hover:bg-slate-200 shadow-sm transition-all whitespace-nowrap">병합 해제</button>
+              <button onClick={handleMerge} className="px-3 py-1.5 bg-blue-600 text-white rounded-lg text-xs font-bold hover:bg-blue-700 shadow-sm transition-all whitespace-nowrap">{isEn ? 'Merge Cells' : '셀 병합'}</button>
+              <button onClick={handleUnmerge} className="px-3 py-1.5 bg-slate-100 text-slate-600 rounded-lg text-xs font-bold hover:bg-slate-200 shadow-sm transition-all whitespace-nowrap">{isEn ? 'Unmerge' : '병합 해제'}</button>
               <div className="h-6 w-[1px] bg-slate-200 mx-1"></div>
               <div className="flex bg-slate-100 p-1 rounded-lg">
                 <button onClick={() => handleAlign('left')} className="p-1.5 hover:bg-white rounded transition-all"><svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M3 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 5a1 1 0 011-1h6a1 1 0 110 2H4a1 1 0 01-1-1zm0 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z" clipRule="evenodd" /></svg></button>
@@ -1153,20 +1171,20 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
               <div className="h-6 w-[1px] bg-slate-200 mx-1"></div>
               <div className="flex bg-slate-100 p-1 rounded-lg gap-1">
                 <select value={activeBorderStyle} onChange={(e) => setActiveBorderStyle(e.target.value)} className="text-[10px] font-bold bg-white border border-slate-200 rounded px-1 outline-none">
-                  <option value="solid">실선</option>
-                  <option value="dotted">점선</option>
-                  <option value="none">선없음</option>
+                  <option value="solid">{isEn ? 'Solid' : '실선'}</option>
+                  <option value="dotted">{isEn ? 'Dotted' : '점선'}</option>
+                  <option value="none">{isEn ? 'None' : '선없음'}</option>
                 </select>
-                <button onClick={() => handleBorderApply('outer', activeBorderStyle)} className="px-2 py-1 bg-white hover:bg-blue-50 text-[10px] font-bold border border-slate-200 rounded transition-all shadow-sm">외측</button>
-                <button onClick={() => handleBorderApply('inner', activeBorderStyle)} className="px-2 py-1 bg-white hover:bg-blue-50 text-[10px] font-bold border border-slate-200 rounded transition-all shadow-sm">내측</button>
+                <button onClick={() => handleBorderApply('outer', activeBorderStyle)} className="px-2 py-1 bg-white hover:bg-blue-50 text-[10px] font-bold border border-slate-200 rounded transition-all shadow-sm">{isEn ? 'Outer' : '외측'}</button>
+                <button onClick={() => handleBorderApply('inner', activeBorderStyle)} className="px-2 py-1 bg-white hover:bg-blue-50 text-[10px] font-bold border border-slate-200 rounded transition-all shadow-sm">{isEn ? 'Inner' : '내측'}</button>
               </div>
               <div className="h-6 w-[1px] bg-slate-200 mx-1"></div>
-              <button onClick={handleClearSelectionText} className="px-3 py-1.5 bg-red-50 text-red-600 rounded-lg text-xs font-bold hover:bg-red-600 hover:text-white transition-all whitespace-nowrap">글자 삭제 (Del)</button>
+              <button onClick={handleClearSelectionText} className="px-3 py-1.5 bg-red-50 text-red-600 rounded-lg text-xs font-bold hover:bg-red-600 hover:text-white transition-all whitespace-nowrap">{isEn ? 'Clear Text (Del)' : '글자 삭제 (Del)'}</button>
               <button onClick={() => setSelection(null)} className="p-1 text-slate-400 hover:text-slate-900 ml-2"><svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M6 18L18 6M6 6l12 12"/></svg></button>
             </div>
           )}
           <div className="flex gap-2 md:gap-3 w-full md:w-auto">
-            <button onClick={handlePrint} className="flex-1 md:flex-none bg-blue-600 text-white px-4 md:px-8 py-2.5 md:py-3 rounded-xl font-black shadow-lg hover:bg-blue-700 flex items-center justify-center gap-2 transition-all text-sm">PDF 저장 / 인쇄</button>
+            <button onClick={handlePrint} className="flex-1 md:flex-none bg-blue-600 text-white px-4 md:px-8 py-2.5 md:py-3 rounded-xl font-black shadow-lg hover:bg-blue-700 flex items-center justify-center gap-2 transition-all text-sm">{isEn ? 'Save PDF / Print' : 'PDF 저장 / 인쇄'}</button>
           </div>
         </div>
         <div className="print-area">{renderInvoiceForm(true, activeInvoice)}</div>
@@ -1178,24 +1196,24 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
     <div className="space-y-6 text-left pb-12">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-          <h2 className="text-3xl font-black text-slate-900 tracking-tight">{sub}</h2>
+          <h2 className="text-3xl font-black text-slate-900 tracking-tight">{getInvoiceSubLabel(sub)}</h2>
           <div className="flex items-center gap-4 mt-2">
-            <p className="text-slate-500 text-sm font-bold">총 {totalItems}건</p>
+            <p className="text-slate-500 text-sm font-bold">{isEn ? `Total ${totalItems}` : `총 ${totalItems}건`}</p>
             <div className="h-4 w-[1px] bg-slate-300"></div>
             <div className="flex bg-slate-200 p-1 rounded-lg no-print">
-              <button onClick={() => setViewMode('ICON')} className={`px-4 py-1.5 rounded-md text-[11px] font-bold transition-all ${viewMode === 'ICON' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>아이콘</button>
-              <button onClick={() => setViewMode('DETAIL')} className={`px-4 py-1.5 rounded-md text-[11px] font-bold transition-all ${viewMode === 'DETAIL' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>리스트</button>
+              <button onClick={() => setViewMode('ICON')} className={`px-4 py-1.5 rounded-md text-[11px] font-bold transition-all ${viewMode === 'ICON' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>{isEn ? 'Grid' : '아이콘'}</button>
+              <button onClick={() => setViewMode('DETAIL')} className={`px-4 py-1.5 rounded-md text-[11px] font-bold transition-all ${viewMode === 'DETAIL' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>{isEn ? 'List' : '리스트'}</button>
             </div>
           </div>
         </div>
         <div className="relative w-full md:max-w-md">
-          <input type="text" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="제목 또는 수신처 검색..." className="w-full px-6 py-3 rounded-full border border-slate-200 focus:ring-2 focus:ring-indigo-500 outline-none text-sm font-medium bg-white shadow-sm pr-12"/>
+          <input type="text" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder={isEn ? 'Search title or recipient...' : '제목 또는 수신처 검색...'} className="w-full px-6 py-3 rounded-full border border-slate-200 focus:ring-2 focus:ring-indigo-500 outline-none text-sm font-medium bg-white shadow-sm pr-12"/>
           <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 absolute right-5 top-1/2 -translate-y-1/2 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
         </div>
       </div>
       {viewMode === 'ICON' ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
-          {paginatedItems.length === 0 ? (<div className="col-span-full py-24 text-center text-slate-400 bg-white rounded-3xl border-4 border-dashed border-slate-100 text-lg font-medium italic">데이터가 없습니다.</div>) : (paginatedItems.map(inv => {
+          {paginatedItems.length === 0 ? (<div className="col-span-full py-24 text-center text-slate-400 bg-white rounded-3xl border-4 border-dashed border-slate-100 text-lg font-medium italic">{isEn ? 'No data available.' : '데이터가 없습니다.'}</div>) : (paginatedItems.map(inv => {
             const colors = getLocationColor(inv.recipient);
             return (
               <div key={inv.id} className="relative group">
@@ -1218,23 +1236,23 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
                     </svg>
                   </div>
                   <div className={`absolute top-2 right-2 px-2 py-0.5 rounded-full text-[8px] font-black uppercase ${colors.bg} ${colors.text}`}>
-                    {inv.recipient === 'SEOUL' ? '서울' : inv.recipient === 'DAECHEON' ? '대천' : '베트남'}
+                    {getLocationLabel(inv.recipient)}
                   </div>
-                  <h3 className="font-black text-sm truncate w-full mb-1">{inv.title || '무제 송장'}</h3>
+                  <h3 className="font-black text-sm truncate w-full mb-1">{inv.title || (isEn ? 'Untitled Invoice' : '무제 송장')}</h3>
                   <p className="text-[10px] text-slate-400 font-bold uppercase">{inv.date}</p>
                   
                   <div className="flex gap-2 mt-4">
-                    <div className={`w-4 h-4 rounded-full ${inv.stamps?.writer ? 'bg-blue-500' : 'bg-slate-200'}`} title="작성"></div>
-                    <div className={`w-4 h-4 rounded-full ${inv.stamps?.final ? 'bg-emerald-500' : 'bg-slate-200'}`} title="확인"></div>
+                    <div className={`w-4 h-4 rounded-full ${inv.stamps?.writer ? 'bg-blue-500' : 'bg-slate-200'}`} title={isEn ? 'Created' : '작성'}></div>
+                    <div className={`w-4 h-4 rounded-full ${inv.stamps?.final ? 'bg-emerald-500' : 'bg-slate-200'}`} title={isEn ? 'Confirmed' : '확인'}></div>
                   </div>
 
                   {inv.isTemporary && (
                     <div className="mt-4 px-3 py-1 bg-amber-100 text-amber-700 rounded-full text-[9px] font-black uppercase tracking-widest">
-                      임시 저장 중
+                      {isEn ? 'Draft Saved' : '임시 저장 중'}
                     </div>
                   )}
                 </button>
-                {(isMaster || (inv.isTemporary && (inv.authorId || '').toUpperCase() === (currentUser?.initials || '').toUpperCase())) && <button onClick={(e) => { e.stopPropagation(); setModal({ type: 'DELETE_FILE', message: '해당 송장 파일을 영구 삭제하시겠습니까? (복구 불가)', onConfirm: () => handleFileDelete(inv.id) }); }} className="absolute -top-2 -right-2 bg-red-600 text-white w-7 h-7 md:w-8 md:h-8 rounded-full shadow-lg hover:bg-red-700 flex items-center justify-center z-10"><svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M6 18L18 6M6 6l12 12" /></svg></button>}
+                {(isMaster || (inv.isTemporary && (inv.authorId || '').toUpperCase() === (currentUser?.initials || '').toUpperCase())) && <button onClick={(e) => { e.stopPropagation(); setModal({ type: 'DELETE_FILE', message: isEn ? 'Permanently delete this invoice file? (Cannot be undone)' : '해당 송장 파일을 영구 삭제하시겠습니까? (복구 불가)', onConfirm: () => handleFileDelete(inv.id) }); }} className="absolute -top-2 -right-2 bg-red-600 text-white w-7 h-7 md:w-8 md:h-8 rounded-full shadow-lg hover:bg-red-700 flex items-center justify-center z-10"><svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M6 18L18 6M6 6l12 12" /></svg></button>}
               </div>
             );
           }))}
@@ -1242,8 +1260,8 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
       ) : (
         <div className="bg-white rounded-xl md:rounded-2xl border border-slate-200 overflow-x-auto shadow-sm">
           <table className="w-full text-left min-w-[700px]">
-            <thead><tr className="bg-slate-50 border-b border-slate-200"><th className="px-4 md:px-6 py-3 md:py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest">날짜</th><th className="px-4 md:px-6 py-3 md:py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest">송장 제목</th><th className="px-4 md:px-6 py-3 md:py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-center">수신처</th><th className="px-4 md:px-6 py-3 md:py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-center">작성자</th><th className="px-4 md:px-6 py-3 md:py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-center">화물정보</th><th className="px-4 md:px-6 py-3 md:py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-right">관리</th></tr></thead>
-            <tbody className="divide-y divide-slate-100">{paginatedItems.length === 0 ? (<tr><td colSpan={6} className="px-6 py-12 text-center text-slate-400 font-medium italic">송장이 없습니다.</td></tr>) : (paginatedItems.map(inv => { const colors = getLocationColor(inv.recipient); return (<tr key={inv.id} className="hover:bg-slate-50 transition-colors cursor-pointer group" onClick={() => {
+            <thead><tr className="bg-slate-50 border-b border-slate-200"><th className="px-4 md:px-6 py-3 md:py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest">{isEn ? 'Date' : '날짜'}</th><th className="px-4 md:px-6 py-3 md:py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest">{isEn ? 'Invoice Title' : '송장 제목'}</th><th className="px-4 md:px-6 py-3 md:py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-center">{isEn ? 'Recipient' : '수신처'}</th><th className="px-4 md:px-6 py-3 md:py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-center">{isEn ? 'Author' : '작성자'}</th><th className="px-4 md:px-6 py-3 md:py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-center">{isEn ? 'Cargo Info' : '화물정보'}</th><th className="px-4 md:px-6 py-3 md:py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-right">{isEn ? 'Actions' : '관리'}</th></tr></thead>
+            <tbody className="divide-y divide-slate-100">{paginatedItems.length === 0 ? (<tr><td colSpan={6} className="px-6 py-12 text-center text-slate-400 font-medium italic">{isEn ? 'No invoices found.' : '송장이 없습니다.'}</td></tr>) : (paginatedItems.map(inv => { const colors = getLocationColor(inv.recipient); return (<tr key={inv.id} className="hover:bg-slate-50 transition-colors cursor-pointer group" onClick={() => {
                   setActiveInvoice(inv); 
                   setSelection({ sR: 0, sC: 0, eR: 0, eC: 0 }); // Reset selection highlight
                   setFormDate(inv.date);
@@ -1254,7 +1272,7 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
                   setMerges(inv.merges || {});
                   setAligns(inv.aligns || {});
                   setBorders(inv.borders || {});
-                }}><td className="px-4 md:px-6 py-3 md:py-4 text-xs font-mono text-slate-500 whitespace-nowrap">{inv.date}</td><td className="px-4 md:px-6 py-3 md:py-4 text-xs md:text-sm font-black text-slate-800">{inv.isTemporary && <span className="mr-2 text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded text-[9px] uppercase border border-amber-200">임시</span>}{inv.title || '무제 송장'}</td><td className="px-4 md:px-6 py-3 md:py-4 text-center"><span className={`inline-block px-2 md:px-3 py-0.5 md:py-1 rounded-full text-[9px] md:text-[10px] font-bold border ${colors.bg} ${colors.text} border-transparent whitespace-nowrap`}>{inv.recipient === 'SEOUL' ? '서울' : inv.recipient === 'DAECHEON' ? '대천' : '베트남'}</span></td><td className="px-4 md:px-6 py-3 md:py-4 text-center text-[10px] md:text-xs font-bold text-slate-600 uppercase tracking-tighter">{inv.authorId}</td><td className="px-4 md:px-6 py-3 md:py-4 text-center text-[10px] md:text-xs font-bold text-slate-600 uppercase tracking-tighter">{inv.cargoInfo || '-'}</td><td className="px-4 md:px-6 py-3 md:py-4 text-right"><div className="flex justify-end items-center gap-3"><span className="text-[10px] font-bold text-blue-600 hidden md:inline opacity-0 group-hover:opacity-100 transition-opacity">{inv.isTemporary ? '수정 →' : '보기 →'}</span>{(isMaster || (inv.isTemporary && (inv.authorId || '').toUpperCase() === (currentUser?.initials || '').toUpperCase())) && <button onClick={(e) => { e.stopPropagation(); setModal({ type: 'DELETE_FILE', message: '해당 송장 파일을 영구 삭제하시겠습니까? (복구 불가)', onConfirm: () => handleFileDelete(inv.id) }); }} className="p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"><svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg></button>}</div></td></tr>); }))}</tbody>
+                }}><td className="px-4 md:px-6 py-3 md:py-4 text-xs font-mono text-slate-500 whitespace-nowrap">{inv.date}</td><td className="px-4 md:px-6 py-3 md:py-4 text-xs md:text-sm font-black text-slate-800">{inv.isTemporary && <span className="mr-2 text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded text-[9px] uppercase border border-amber-200">{isEn ? 'Draft' : '임시'}</span>}{inv.title || (isEn ? 'Untitled Invoice' : '무제 송장')}</td><td className="px-4 md:px-6 py-3 md:py-4 text-center"><span className={`inline-block px-2 md:px-3 py-0.5 md:py-1 rounded-full text-[9px] md:text-[10px] font-bold border ${colors.bg} ${colors.text} border-transparent whitespace-nowrap`}>{getLocationLabel(inv.recipient)}</span></td><td className="px-4 md:px-6 py-3 md:py-4 text-center text-[10px] md:text-xs font-bold text-slate-600 uppercase tracking-tighter">{inv.authorId}</td><td className="px-4 md:px-6 py-3 md:py-4 text-center text-[10px] md:text-xs font-bold text-slate-600 uppercase tracking-tighter">{inv.cargoInfo || '-'}</td><td className="px-4 md:px-6 py-3 md:py-4 text-right"><div className="flex justify-end items-center gap-3"><span className="text-[10px] font-bold text-blue-600 hidden md:inline opacity-0 group-hover:opacity-100 transition-opacity">{inv.isTemporary ? (isEn ? 'Edit →' : '수정 →') : (isEn ? 'View →' : '보기 →')}</span>{(isMaster || (inv.isTemporary && (inv.authorId || '').toUpperCase() === (currentUser?.initials || '').toUpperCase())) && <button onClick={(e) => { e.stopPropagation(); setModal({ type: 'DELETE_FILE', message: isEn ? 'Permanently delete this invoice file? (Cannot be undone)' : '해당 송장 파일을 영구 삭제하시겠습니까? (복구 불가)', onConfirm: () => handleFileDelete(inv.id) }); }} className="p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"><svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg></button>}</div></td></tr>); }))}</tbody>
           </table>
         </div>
       )}
@@ -1277,10 +1295,10 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
       {modal && (modal.type === 'DELETE' || modal.type === 'DELETE_SAVED' || modal.type === 'DELETE_FILE' || modal.type === 'ADD_ROW_CONFIRM' || modal.type === 'ALERT') && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[9999] p-4 no-print">
           <div className="bg-white rounded-2xl shadow-2xl p-6 md:p-8 max-w-sm w-full border border-slate-200 animate-in fade-in zoom-in duration-200 text-center">
-            <h3 className={`text-xl font-black mb-4 ${(modal.type || '').includes('DELETE') ? 'text-red-600' : 'text-slate-900'}`}>{modal.type === 'ALERT' ? '알림' : '확인'}</h3>
+            <h3 className={`text-xl font-black mb-4 ${(modal.type || '').includes('DELETE') ? 'text-red-600' : 'text-slate-900'}`}>{modal.type === 'ALERT' ? (isEn ? 'Notice' : '알림') : (isEn ? 'Confirm' : '확인')}</h3>
             <p className="text-slate-600 mb-8 font-medium leading-relaxed text-sm md:text-base">{modal.message}</p>
             <div className="flex gap-3">
-              {modal.type === 'ALERT' ? <button onClick={() => { if (modal.onConfirm) modal.onConfirm(); else setModal(null); }} className="flex-1 py-3 bg-slate-900 text-white rounded-xl font-bold hover:bg-slate-800 transition-all">확인</button> : <><button onClick={() => setModal(null)} className="flex-1 py-3 bg-slate-100 text-slate-600 rounded-xl font-bold hover:bg-slate-200 transition-all">취소</button><button onClick={() => modal.onConfirm && modal.onConfirm()} className={`flex-1 py-3 text-white rounded-xl font-bold transition-all shadow-lg ${(modal.type || '').includes('DELETE') || modal.type === 'DELETE_SAVED' || modal.type === 'DELETE_FILE' ? 'bg-red-600 hover:bg-red-700 shadow-red-100' : 'bg-blue-600 hover:bg-blue-700 shadow-blue-100'}`}>확인</button></>}
+              {modal.type === 'ALERT' ? <button onClick={() => { if (modal.onConfirm) modal.onConfirm(); else setModal(null); }} className="flex-1 py-3 bg-slate-900 text-white rounded-xl font-bold hover:bg-slate-800 transition-all">{isEn ? 'OK' : '확인'}</button> : <><button onClick={() => setModal(null)} className="flex-1 py-3 bg-slate-100 text-slate-600 rounded-xl font-bold hover:bg-slate-200 transition-all">{isEn ? 'Cancel' : '취소'}</button><button onClick={() => modal.onConfirm && modal.onConfirm()} className={`flex-1 py-3 text-white rounded-xl font-bold transition-all shadow-lg ${(modal.type || '').includes('DELETE') || modal.type === 'DELETE_SAVED' || modal.type === 'DELETE_FILE' ? 'bg-red-600 hover:bg-red-700 shadow-red-100' : 'bg-blue-600 hover:bg-blue-700 shadow-blue-100'}`}>{isEn ? 'Confirm' : '확인'}</button></>}
             </div>
           </div>
         </div>

@@ -31,6 +31,7 @@ interface InjectionTakeProps {
 }
 
 const InjectionTake: React.FC<InjectionTakeProps> = ({ currentUser, setView, dataVersion, initialData, onClose }) => {
+  const isEn = !!currentUser.englishMode;
   const [po1Items, setPo1Items] = useState<PurchaseOrderItem[]>([]);
   const [loading, setLoading] = useState(true);
   
@@ -251,7 +252,7 @@ const InjectionTake: React.FC<InjectionTakeProps> = ({ currentUser, setView, dat
 
   const handleLoadData = () => {
     if (!searchTerm.trim()) {
-      alert('기종을 입력하거나 선택해주세요.');
+      alert(isEn ? 'Please enter or select a model.' : '기종을 입력하거나 선택해주세요.');
       return;
     }
 
@@ -265,7 +266,7 @@ const InjectionTake: React.FC<InjectionTakeProps> = ({ currentUser, setView, dat
     });
 
     if (matchingDocs.length === 0) {
-      alert('일치하는 기종의 문서를 찾을 수 없습니다.');
+      alert(isEn ? 'No matching model document found.' : '일치하는 기종의 문서를 찾을 수 없습니다.');
       return;
     }
 
@@ -367,7 +368,7 @@ const InjectionTake: React.FC<InjectionTakeProps> = ({ currentUser, setView, dat
     });
 
     if (finalRows.length === 0) {
-      alert('해당 사출업체에 해당하는 품목이 없습니다.');
+      alert(isEn ? 'No items found for that injection vendor.' : '해당 사출업체에 해당하는 품목이 없습니다.');
       return;
     }
 
@@ -404,16 +405,16 @@ const InjectionTake: React.FC<InjectionTakeProps> = ({ currentUser, setView, dat
     setExtraVat(Math.floor(extraSum * 0.1));
     setExtraGrandTotal(extraSum + Math.floor(extraSum * 0.1));
     
-    alert('데이터를 성공적으로 불러왔습니다.');
+    alert(isEn ? 'Data loaded successfully.' : '데이터를 성공적으로 불러왔습니다.');
   };
 
   const handleComplete = async () => {
     if (loadedRows.length === 0) {
-      alert('불러온 데이터가 없습니다. 먼저 데이터를 불러와주세요.');
+      alert(isEn ? 'No loaded data. Please load data first.' : '불러온 데이터가 없습니다. 먼저 데이터를 불러와주세요.');
       return;
     }
 
-    if (!window.confirm('작성완료 하시겠습니까? 사출 결재대기로 이동됩니다.')) return;
+    if (!window.confirm(isEn ? 'Complete this order? It will move to Injection Pending.' : '작성완료 하시겠습니까? 사출 결재대기로 이동됩니다.')) return;
 
     try {
       const now = new Date();
@@ -471,24 +472,24 @@ const InjectionTake: React.FC<InjectionTakeProps> = ({ currentUser, setView, dat
       
       sendJandiNotification('KR_PO', 'REQUEST', `[사출] ${newPO.title}`, '형춘', now.toISOString().split('T')[0]);
 
-      alert('작성완료 되었습니다. 사출 결재대기 목록으로 이동합니다.');
+      alert(isEn ? 'Completed. Moving to Injection Pending list.' : '작성완료 되었습니다. 사출 결재대기 목록으로 이동합니다.');
       if (onClose) {
         onClose();
       }
       setView({ type: 'INJECTION_ORDER_MAIN', sub: InjectionOrderSubCategory.PENDING });
     } catch (err) {
       console.error('Error completing injection order:', err);
-      alert('저장 중 오류가 발생했습니다.');
+      alert(isEn ? 'An error occurred while saving.' : '저장 중 오류가 발생했습니다.');
     }
   };
 
   const handleTemporarySave = async () => {
     if (loadedRows.length === 0) {
-      alert('불러온 데이터가 없습니다. 먼저 데이터를 불러와주세요.');
+      alert(isEn ? 'No loaded data. Please load data first.' : '불러온 데이터가 없습니다. 먼저 데이터를 불러와주세요.');
       return;
     }
 
-    if (!window.confirm('사출임시 목록으로 저장하시겠습니까?')) return;
+    if (!window.confirm(isEn ? 'Save to Injection Drafts?' : '사출임시 목록으로 저장하시겠습니까?')) return;
 
     try {
       const now = new Date();
@@ -533,20 +534,20 @@ const InjectionTake: React.FC<InjectionTakeProps> = ({ currentUser, setView, dat
       await saveSingleDoc('Injection_Take', newPO);
       pushStateToCloud();
       
-      alert('사출임시 목록으로 저장되었습니다.');
+      alert(isEn ? 'Saved to Injection Drafts.' : '사출임시 목록으로 저장되었습니다.');
       if (onClose) {
         onClose();
       }
       setView({ type: 'INJECTION_ORDER_MAIN', sub: InjectionOrderSubCategory.TEMPORARY });
     } catch (err) {
       console.error('Error saving temporary injection order:', err);
-      alert('저장 중 오류가 발생했습니다.');
+      alert(isEn ? 'An error occurred while saving.' : '저장 중 오류가 발생했습니다.');
     }
   };
 
   const handlePrint = useCallback(() => {
     if (loadedRows.length === 0) {
-      alert('인쇄할 데이터가 없습니다.');
+      alert(isEn ? 'No data to print.' : '인쇄할 데이터가 없습니다.');
       return;
     }
 
@@ -761,7 +762,7 @@ const InjectionTake: React.FC<InjectionTakeProps> = ({ currentUser, setView, dat
   };
 
   const deleteRecipient = async (id: string) => {
-    if (!window.confirm('정말로 삭제하시겠습니까?')) return;
+    if (!window.confirm(isEn ? 'Are you sure you want to delete this?' : '정말로 삭제하시겠습니까?')) return;
     const updated = recipients.filter(r => r.id !== id);
     setRecipients(updated);
     localStorage.setItem('ajin_injection_recipients', JSON.stringify(updated));
@@ -774,7 +775,7 @@ const InjectionTake: React.FC<InjectionTakeProps> = ({ currentUser, setView, dat
     if (!vendorSearch.trim()) return;
     const existing = recipients.find(r => r.name === vendorSearch);
     if (existing) {
-      alert('이미 등록된 수신처입니다.');
+      alert(isEn ? 'This recipient is already registered.' : '이미 등록된 수신처입니다.');
       return;
     }
     saveRecipient({
@@ -783,7 +784,7 @@ const InjectionTake: React.FC<InjectionTakeProps> = ({ currentUser, setView, dat
       reference: po2Reference,
       remarks: ''
     });
-    alert('수신처가 저장되었습니다.');
+    alert(isEn ? 'Recipient saved.' : '수신처가 저장되었습니다.');
   };
 
   return (
@@ -799,7 +800,7 @@ const InjectionTake: React.FC<InjectionTakeProps> = ({ currentUser, setView, dat
               <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
               </svg>
-              뒤로가기
+              {isEn ? 'Back' : '뒤로가기'}
             </button>
           )}
         </div>
@@ -808,19 +809,19 @@ const InjectionTake: React.FC<InjectionTakeProps> = ({ currentUser, setView, dat
             onClick={handleComplete}
             className="px-4 py-2 bg-blue-600 text-white rounded-lg font-black text-sm shadow-lg hover:bg-blue-700 transition-all"
           >
-            작성완료
+            {isEn ? 'Complete' : '작성완료'}
           </button>
           <button 
             onClick={() => setShowRecipientManager(true)}
             className="px-4 py-2 bg-white border border-slate-300 text-slate-700 rounded-lg font-black text-sm shadow-sm hover:bg-slate-50 transition-all"
           >
-            수신처관리
+            {isEn ? 'Manage Recipients' : '수신처관리'}
           </button>
           <button 
             onClick={handleTemporarySave}
             className="px-4 py-2 bg-pink border border-slate-300 text-slate-700 rounded-lg font-black text-sm shadow-sm hover:bg-slate-50 transition-all"
           >
-            사출임시
+            {isEn ? 'Save Draft' : '사출임시'}
           </button>
         </div>
       </div>
@@ -885,7 +886,7 @@ const InjectionTake: React.FC<InjectionTakeProps> = ({ currentUser, setView, dat
                       }
                     }}
                   >
-                    <option value="direct">직접입력</option>
+                    <option value="direct">{isEn ? 'Direct Input' : '직접입력'}</option>
                     {recipients.map(r => (
                       <option key={r.id} value={r.id}>{r.name}</option>
                     ))}
@@ -966,13 +967,13 @@ const InjectionTake: React.FC<InjectionTakeProps> = ({ currentUser, setView, dat
 
           {/* Injection Vendor Search Bar */}
           <div className="mb-3 flex items-center border-b border-black pb-1 gap-4">
-            <span className="font-bold text-sm text-slate-500 w-24">사출업체 검색 :</span>
+            <span className="font-bold text-sm text-slate-500 w-24">{isEn ? 'Inj. Vendor Search :' : '사출업체 검색 :'}</span>
             <div className="flex-1 flex gap-2">
               <input 
                 type="text" 
                 value={vendorSearch} 
                 onChange={(e) => setVendorSearch(e.target.value)} 
-                placeholder="사출업체명을 입력하세요" 
+                placeholder={isEn ? 'Enter injection vendor name' : '사출업체명을 입력하세요'} 
                 className="flex-1 outline-none text-sm font-bold bg-slate-50 px-2 py-0.5 rounded border border-slate-200" 
                 onKeyDown={(e) => e.key === 'Enter' && handleLoadData()}
               />
@@ -980,7 +981,7 @@ const InjectionTake: React.FC<InjectionTakeProps> = ({ currentUser, setView, dat
                 onClick={handleLoadData}
                 className="px-4 py-1 bg-amber-600 text-white rounded text-xs font-black hover:bg-amber-700 transition-all shadow-sm"
               >
-                데이터 불러오기
+                {isEn ? 'Load Data' : '데이터 불러오기'}
               </button>
             </div>
           </div>
@@ -995,7 +996,7 @@ const InjectionTake: React.FC<InjectionTakeProps> = ({ currentUser, setView, dat
                 onChange={(e) => handleModelChange(e.target.value)} 
                 onFocus={() => searchTerm && setShowPo1Suggestions(true)}
                 onBlur={() => setTimeout(() => setShowPo1Suggestions(false), 200)}
-                placeholder="기종을 입력하십시오 (필수)" 
+                placeholder={isEn ? 'Enter model (Required)' : '기종을 입력하십시오 (필수)'} 
                 className="w-full outline-none text-2xl font-bold placeholder:text-red-300 bg-transparent" 
               />
               {showPo1Suggestions && (
@@ -1038,20 +1039,20 @@ const InjectionTake: React.FC<InjectionTakeProps> = ({ currentUser, setView, dat
                   disabled={!selectedCell}
                   className="px-3 py-1.5 bg-sky-500 text-white text-[11px] font-bold rounded hover:bg-sky-600 transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  선택행 아래 행 추가
+                  {isEn ? 'Add Row Below' : '선택행 아래 행 추가'}
                 </button>
                 <button 
                   onClick={deleteRow}
                   disabled={!selectedCell}
                   className="px-3 py-1.5 bg-rose-500 text-white text-[11px] font-bold rounded hover:bg-rose-600 transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  선택행 삭제
+                  {isEn ? 'Delete Selected Row' : '선택행 삭제'}
                 </button>
                 <button 
                   onClick={undo}
                   disabled={historyIndex <= 0}
                   className="px-4 py-1.5 bg-white border border-slate-300 text-slate-700 rounded shadow-sm hover:bg-slate-50 disabled:opacity-30 disabled:cursor-not-allowed text-[11px] font-bold transition-all"
-                  title="되돌리기 (Undo)"
+                  title={isEn ? 'Undo' : '되돌리기 (Undo)'}
                 >
                   UNDO
                 </button>
@@ -1059,7 +1060,7 @@ const InjectionTake: React.FC<InjectionTakeProps> = ({ currentUser, setView, dat
                   onClick={redo}
                   disabled={historyIndex >= history.length - 1}
                   className="px-4 py-1.5 bg-white border border-slate-300 text-slate-700 rounded shadow-sm hover:bg-slate-50 disabled:opacity-30 disabled:cursor-not-allowed text-[11px] font-bold transition-all"
-                  title="다시실행 (Redo)"
+                  title={isEn ? 'Redo' : '다시실행 (Redo)'}
                 >
                   REDO
                 </button>
@@ -1110,14 +1111,14 @@ const InjectionTake: React.FC<InjectionTakeProps> = ({ currentUser, setView, dat
                             <button 
                               onClick={() => addRowBelow(idx)} 
                               className="w-5 h-5 flex items-center justify-center bg-blue-50 text-blue-600 rounded border border-blue-200 hover:bg-blue-600 hover:text-white transition-all text-xs font-bold"
-                              title="아래에 행 추가"
+                              title={isEn ? 'Add Row Below' : '아래에 행 추가'}
                             >
                               +
                             </button>
                             <button 
                               onClick={() => deleteRow(idx)} 
                               className="w-5 h-5 flex items-center justify-center bg-red-50 text-red-600 rounded border border-red-200 hover:bg-red-600 hover:text-white transition-all text-xs font-bold"
-                              title="행 삭제"
+                              title={isEn ? 'Delete Row' : '행 삭제'}
                             >
                               -
                             </button>
@@ -1409,11 +1410,11 @@ const InjectionTake: React.FC<InjectionTakeProps> = ({ currentUser, setView, dat
 
               {/* Editable Footer */}
               <div className="mt-6">
-                <div className="font-bold text-sm mb-1 uppercase tracking-tighter">비고 (Footer)</div>
+                <div className="font-bold text-sm mb-1 uppercase tracking-tighter">{isEn ? 'Remarks (Footer)' : '비고 (Footer)'}</div>
                 <textarea 
                   value={footerText}
                   onChange={(e) => setFooterText(e.target.value)}
-                  placeholder="발주서 하단에 표시될 내용을 입력하세요."
+                  placeholder={isEn ? 'Enter footer notes to display at the bottom of the order.' : '발주서 하단에 표시될 내용을 입력하세요.'}
                   className="w-full h-24 p-3 border border-slate-300 rounded-lg text-sm outline-none focus:border-blue-500 bg-slate-50 font-medium"
                 />
               </div>
@@ -1427,7 +1428,7 @@ const InjectionTake: React.FC<InjectionTakeProps> = ({ currentUser, setView, dat
         <div className="fixed inset-0 z-[200] bg-black/50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl flex flex-col max-h-[90vh]">
             <div className="p-6 border-b border-slate-100 flex justify-between items-center">
-              <h2 className="text-xl font-black text-slate-800">수신처 관리</h2>
+              <h2 className="text-xl font-black text-slate-800">{isEn ? 'Manage Recipients' : '수신처 관리'}</h2>
               <button onClick={() => { setShowRecipientManager(false); setEditingRecipient(null); }} className="text-slate-400 hover:text-slate-600">
                 <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -1454,10 +1455,10 @@ const InjectionTake: React.FC<InjectionTakeProps> = ({ currentUser, setView, dat
                     />
                   </div>
                   <div className="flex flex-col gap-1 col-span-2">
-                    <label className="text-[10px] font-bold text-slate-400 ml-1">수신처명</label>
+                    <label className="text-[10px] font-bold text-slate-400 ml-1">{isEn ? 'Recipient Name' : '수신처명'}</label>
                     <input 
                       type="text" 
-                      placeholder="수신처명" 
+                      placeholder={isEn ? 'Recipient Name' : '수신처명'} 
                       className="px-3 py-2 border border-slate-200 rounded-lg text-sm font-bold outline-none focus:border-blue-500"
                       value={editingRecipient?.name || ''}
                       onChange={(e) => setEditingRecipient(prev => ({ ...(prev || { id: '', name: '', telFax: '', reference: '', remarks: '' }), name: e.target.value }))}
@@ -1476,10 +1477,10 @@ const InjectionTake: React.FC<InjectionTakeProps> = ({ currentUser, setView, dat
                     />
                   </div>
                   <div className="flex flex-col gap-1">
-                    <label className="text-[10px] font-bold text-slate-400 ml-1">참고</label>
+                    <label className="text-[10px] font-bold text-slate-400 ml-1">{isEn ? 'Reference' : '참고'}</label>
                     <input 
                       type="text" 
-                      placeholder="참고" 
+                      placeholder={isEn ? 'Reference' : '참고'} 
                       className="px-3 py-2 border border-slate-200 rounded-lg text-sm outline-none focus:border-blue-500"
                       value={editingRecipient?.reference || ''}
                       onChange={(e) => setEditingRecipient(prev => ({ ...(prev || { id: '', name: '', telFax: '', reference: '', remarks: '' }), reference: e.target.value }))}
@@ -1487,9 +1488,9 @@ const InjectionTake: React.FC<InjectionTakeProps> = ({ currentUser, setView, dat
                   </div>
                 </div>
                 <div className="flex flex-col gap-1">
-                  <label className="text-[10px] font-bold text-slate-400 ml-1">비고 (발주서에 미표시)</label>
+                  <label className="text-[10px] font-bold text-slate-400 ml-1">{isEn ? 'Remarks (Hidden on PO)' : '비고 (발주서에 미표시)'}</label>
                   <textarea 
-                    placeholder="비고 (발주서에 미표시)" 
+                    placeholder={isEn ? 'Remarks (Hidden on PO)' : '비고 (발주서에 미표시)'} 
                     className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm outline-none focus:border-blue-500 h-20"
                     value={editingRecipient?.remarks || ''}
                     onChange={(e) => setEditingRecipient(prev => ({ ...(prev || { id: '', name: '', telFax: '', reference: '', remarks: '' }), remarks: e.target.value }))}
@@ -1501,7 +1502,7 @@ const InjectionTake: React.FC<InjectionTakeProps> = ({ currentUser, setView, dat
                       onClick={() => setEditingRecipient(null)}
                       className="px-4 py-2 bg-slate-200 text-slate-600 rounded-lg text-xs font-bold hover:bg-slate-300"
                     >
-                      취소
+                      {isEn ? 'Cancel' : '취소'}
                     </button>
                   )}
                   <button 
@@ -1509,7 +1510,7 @@ const InjectionTake: React.FC<InjectionTakeProps> = ({ currentUser, setView, dat
                     disabled={!editingRecipient?.name}
                     className="px-6 py-2 bg-blue-600 text-white rounded-lg text-xs font-black hover:bg-blue-700 disabled:opacity-50"
                   >
-                    {editingRecipient?.id ? '수정 저장' : '새 수신처 추가'}
+                    {editingRecipient?.id ? (isEn ? 'Save Changes' : '수정 저장') : (isEn ? 'Add Recipient' : '새 수신처 추가')}
                   </button>
                 </div>
               </div>
@@ -1521,7 +1522,7 @@ const InjectionTake: React.FC<InjectionTakeProps> = ({ currentUser, setView, dat
                     <div className="flex-1 cursor-pointer" onClick={() => selectVendor(r.name)}>
                       <div className="font-bold text-slate-800">{r.name}</div>
                       <div className="text-[10px] text-slate-400 font-medium">{r.telFax} | {r.reference}</div>
-                      {r.remarks && <div className="text-[10px] text-amber-600 mt-1 italic">비고: {r.remarks}</div>}
+                      {r.remarks && <div className="text-[10px] text-amber-600 mt-1 italic">{isEn ? 'Remarks:' : '비고:'} {r.remarks}</div>}
                     </div>
                     <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                       <button 
@@ -1544,7 +1545,7 @@ const InjectionTake: React.FC<InjectionTakeProps> = ({ currentUser, setView, dat
                   </div>
                 ))}
                 {recipients.length === 0 && (
-                  <div className="text-center py-12 text-slate-300 font-bold italic">등록된 수신처가 없습니다.</div>
+                  <div className="text-center py-12 text-slate-300 font-bold italic">{isEn ? 'No registered recipients.' : '등록된 수신처가 없습니다.'}</div>
                 )}
               </div>
             </div>
@@ -1556,7 +1557,7 @@ const InjectionTake: React.FC<InjectionTakeProps> = ({ currentUser, setView, dat
       {loading && (
         <div className="flex flex-col items-center justify-center py-12">
           <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-orange-600 mb-4"></div>
-          <p className="text-sm text-slate-400 font-bold">데이터를 불러오는 중...</p>
+          <p className="text-sm text-slate-400 font-bold">{isEn ? 'Loading data...' : '데이터를 불러오는 중...'}</p>
         </div>
       )}
     </div>

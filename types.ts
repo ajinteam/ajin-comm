@@ -504,6 +504,7 @@ export interface UserAccount {
   initials: string; 
   createdAt: string;
   allowedMenus?: string[];
+  englishMode?: boolean;
 }
 
 export type ViewState = 

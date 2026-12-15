@@ -480,6 +480,7 @@ export const pullStateFromCloud = async () => {
       loginId: item.name,
       initials: item.tel,
       allowedMenus: JSON.parse(item.remark || '[]'),
+      englishMode: item.fax === 'EN',
       createdAt: item.created_at || new Date().toISOString()
     }));
 
@@ -686,6 +687,7 @@ export const subscribeToRealtime = (onUpdate: () => void) => {
                   loginId: item.name,
                   initials: item.tel,
                   allowedMenus: JSON.parse(item.remark || '[]'),
+                  englishMode: item.fax === 'EN',
                   createdAt: item.created_at
                 };
                 const idx = accounts.findIndex((a: any) => a.id === mapped.id);

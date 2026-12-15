@@ -38,6 +38,7 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
   initialInvoiceId
 }) => {
   const isMaster = currentUser.loginId === 'AJ5200';
+  const isEn = !!currentUser.englishMode;
 
   // Documents state (only permanently saved docs)
   const [docs, setDocs] = useState<PackingLabelDoc[]>([]);
@@ -358,7 +359,7 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
     // Save to Supabase Cloud DB with debounced sync
     saveSingleDoc('nationalinvoice', updated, 'PACKING_LABEL');
 
-    alert('패킹 라벨 문서가 Supabase DB에 안전하게 저장되었습니다.');
+    alert(isEn ? 'Packing label document has been saved safely.' : '패킹 라벨 문서가 Supabase DB에 안전하게 저장되었습니다.');
   };
 
   // Delete doc
@@ -410,7 +411,7 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
     if (!activeDoc) return;
     const matched = activeDoc.boxes.filter(b => b.layoutType !== '2-UP');
     if (matched.length === 0) {
-      alert('현재 4칸용지로 지정된 카톤이 없습니다.');
+      alert(isEn ? 'No cartons are currently set to 4-UP.' : '현재 4칸용지로 지정된 카톤이 없습니다.');
       return;
     }
     setSelectedBoxIds(new Set(matched.map(b => b.id)));
@@ -420,7 +421,7 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
     if (!activeDoc) return;
     const matched = activeDoc.boxes.filter(b => b.layoutType === '2-UP');
     if (matched.length === 0) {
-      alert('현재 2칸용지로 지정된 카톤이 없습니다.');
+      alert(isEn ? 'No cartons are currently set to 2-UP.' : '현재 2칸용지로 지정된 카톤이 없습니다.');
       return;
     }
     setSelectedBoxIds(new Set(matched.map(b => b.id)));
@@ -472,7 +473,7 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
   }) => {
     if (!activeDoc) return;
     if (selectedBoxIds.size === 0) {
-      alert('일괄 수정할 카톤을 먼저 선택해주세요.');
+      alert(isEn ? 'Please select cartons to bulk edit first.' : '일괄 수정할 카톤을 먼저 선택해주세요.');
       return;
     }
     setActiveDoc(prev => {
@@ -504,7 +505,7 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
   ) => {
     const allBoxes = docToPrint.boxes || [];
     if (allBoxes.length === 0) {
-      alert('인쇄할 라벨 내용이 없습니다.');
+      alert(isEn ? 'There are no labels to print.' : '인쇄할 라벨 내용이 없습니다.');
       return;
     }
 
@@ -514,13 +515,13 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
     if (filterMode === '4-UP_ONLY') {
       baseBoxes = allBoxes.filter(b => b.layoutType !== '2-UP');
       if (baseBoxes.length === 0) {
-        alert('인쇄할 4칸 라벨 카톤이 없습니다.');
+        alert(isEn ? 'No 4-UP label cartons to print.' : '인쇄할 4칸 라벨 카톤이 없습니다.');
         return;
       }
     } else if (filterMode === '2-UP_ONLY') {
       baseBoxes = allBoxes.filter(b => b.layoutType === '2-UP');
       if (baseBoxes.length === 0) {
-        alert('인쇄할 2칸 라벨 카톤이 없습니다.');
+        alert(isEn ? 'No 2-UP label cartons to print.' : '인쇄할 2칸 라벨 카톤이 없습니다.');
         return;
       }
     } else {
@@ -911,12 +912,12 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
             <button
               onClick={() => setActiveDoc(null)}
               className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors flex items-center gap-1.5 font-bold text-xs md:text-sm shadow-2xs"
-              title="목록으로 돌아가기"
+              title={isEn ? 'Back to List' : '목록으로 돌아가기'}
             >
               <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
               </svg>
-              <span>닫기</span>
+              <span>{isEn ? 'Close' : '닫기'}</span>
             </button>
 
             <div>
@@ -926,19 +927,19 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
                 </span>
                 {!isSaved ? (
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-100 text-rose-700 border border-rose-200">
-                    미저장 신규 문서
+                    {isEn ? 'Unsaved New Doc' : '미저장 신규 문서'}
                   </span>
                 ) : (
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                    저장 완료됨
+                    {isEn ? 'Saved' : '저장 완료됨'}
                   </span>
                 )}
                 <span className="text-xs font-bold text-slate-400">
-                  작성자: {activeDoc.authorInitials || activeDoc.authorId}
+                  {isEn ? 'Author:' : '작성자:'} {activeDoc.authorInitials || activeDoc.authorId}
                 </span>
               </div>
               <h1 className="text-xl md:text-2xl font-black text-slate-900 mt-1">
-                {activeDoc.date} / {activeDoc.recipient || '(수신처 미지정)'}
+                {activeDoc.date} / {activeDoc.recipient || (isEn ? '(No Consignee)' : '(수신처 미지정)')}
               </h1>
             </div>
           </div>
@@ -956,7 +957,7 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
               <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
               </svg>
-              <span>저장</span>
+              <span>{isEn ? 'Save' : '저장'}</span>
             </button>
 
             {/* Direct 4-UP Label Sheet Print */}
@@ -964,12 +965,12 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
               <button
                 onClick={() => handlePrint(activeDoc, '4-UP_ONLY')}
                 className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black rounded-xl shadow-sm transition-all flex items-center gap-1.5"
-                title="4칸 라벨용지에 지정된 매수만큼 인쇄합니다"
+                title={isEn ? 'Print 4-UP labels by specified copy counts' : '4칸 라벨용지에 지정된 매수만큼 인쇄합니다'}
               >
                 <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
                 </svg>
-                <span>4칸라벨 인쇄 (총 {total4UpCopies}장)</span>
+                <span>{isEn ? `Print 4-UP (${total4UpCopies} pcs)` : `4칸라벨 인쇄 (총 ${total4UpCopies}장)`}</span>
               </button>
             )}
 
@@ -978,12 +979,12 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
               <button
                 onClick={() => handlePrint(activeDoc, '2-UP_ONLY')}
                 className="px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-black rounded-xl shadow-sm transition-all flex items-center gap-1.5"
-                title="2칸 라벨용지에 지정된 매수만큼 인쇄합니다"
+                title={isEn ? 'Print 2-UP labels by specified copy counts' : '2칸 라벨용지에 지정된 매수만큼 인쇄합니다'}
               >
                 <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
                 </svg>
-                <span>2칸라벨 인쇄 (총 {total2UpCopies}장)</span>
+                <span>{isEn ? `Print 2-UP (${total2UpCopies} pcs)` : `2칸라벨 인쇄 (총 ${total2UpCopies}장)`}</span>
               </button>
             )}
 
@@ -991,12 +992,12 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
             <button
               onClick={() => handlePrint(activeDoc, 'ALL')}
               className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-black rounded-xl shadow-md shadow-emerald-700/20 transition-all flex items-center gap-1.5"
-              title="현재 선택된 카톤들을 각각의 4칸/2칸 규격에 맞춰 지정된 매수대로 인쇄"
+              title={isEn ? 'Print selected cartons using their assigned 4-UP/2-UP layouts and copy counts' : '현재 선택된 카톤들을 각각의 4칸/2칸 규격에 맞춰 지정된 매수대로 인쇄'}
             >
               <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
               </svg>
-              <span>선택 인쇄 (총 {selectedCopies > 0 ? selectedCopies : total4UpCopies + total2UpCopies}장)</span>
+              <span>{isEn ? `Print Selected (${selectedCopies > 0 ? selectedCopies : total4UpCopies + total2UpCopies} pcs)` : `선택 인쇄 (총 ${selectedCopies > 0 ? selectedCopies : total4UpCopies + total2UpCopies}장)`}</span>
             </button>
           </div>
         </div>
@@ -1004,7 +1005,7 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
         {/* Basic Document Info */}
         <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
-            <label className="text-[10px] font-black uppercase text-slate-400 block mb-1">인쇄 날짜</label>
+            <label className="text-[10px] font-black uppercase text-slate-400 block mb-1">{isEn ? 'Print Date' : '인쇄 날짜'}</label>
             <input
               type="date"
               className="w-full px-3 py-2 border rounded-xl font-bold text-sm bg-slate-50 focus:bg-white outline-none focus:ring-2 focus:ring-amber-500"
@@ -1013,23 +1014,23 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
             />
           </div>
           <div>
-            <label className="text-[10px] font-black uppercase text-slate-400 block mb-1">수신처 (CONSIGNEE)</label>
+            <label className="text-[10px] font-black uppercase text-slate-400 block mb-1">{isEn ? 'CONSIGNEE' : '수신처 (CONSIGNEE)'}</label>
             <input
               type="text"
               className="w-full px-3 py-2 border rounded-xl font-bold text-sm bg-slate-50 focus:bg-white outline-none focus:ring-2 focus:ring-amber-500 uppercase"
               value={activeDoc.recipient || ''}
               onChange={(e) => setActiveDoc(prev => prev ? { ...prev, recipient: e.target.value } : null)}
-              placeholder="예: AJIN TRAIN VINA CO., LTD"
+              placeholder={isEn ? 'e.g. AJIN TRAIN VINA CO., LTD' : '예: AJIN TRAIN VINA CO., LTD'}
             />
           </div>
           <div>
-            <label className="text-[10px] font-black uppercase text-slate-400 block mb-1">참조 인보이스 번호</label>
+            <label className="text-[10px] font-black uppercase text-slate-400 block mb-1">{isEn ? 'Reference Invoice No.' : '참조 인보이스 번호'}</label>
             <input
               type="text"
               className="w-full px-3 py-2 border rounded-xl font-bold text-sm bg-slate-50 focus:bg-white outline-none focus:ring-2 focus:ring-amber-500 uppercase"
               value={activeDoc.invoiceNo || ''}
               onChange={(e) => setActiveDoc(prev => prev ? { ...prev, invoiceNo: e.target.value } : null)}
-              placeholder="예: AJI-2609027"
+              placeholder={isEn ? 'e.g. AJI-2609027' : '예: AJI-2609027'}
             />
           </div>
         </div>
@@ -1040,40 +1041,44 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
           <div className="bg-amber-50/70 border border-amber-200 p-4 rounded-3xl flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-lg font-black text-slate-900 flex items-center gap-2">
-                <span>카톤별 라벨 목록</span>
+                <span>{isEn ? 'Carton Labels' : '카톤별 라벨 목록'}</span>
                 <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-amber-200 text-amber-900">
-                  총 {totalBoxesCount}개 카톤
+                  {isEn ? `${totalBoxesCount} Cartons` : `총 ${totalBoxesCount}개 카톤`}
                 </span>
               </h2>
               <span className="text-xs font-bold text-slate-600">
-                (4칸용지: <b className="text-blue-700">{boxes4Up.length}개 ({total4UpCopies}장)</b> / 2칸용지: <b className="text-amber-800">{boxes2Up.length}개 ({total2UpCopies}장)</b>)
+                {isEn ? (
+                  <>(4-UP: <b className="text-blue-700">{boxes4Up.length} ({total4UpCopies} pcs)</b> / 2-UP: <b className="text-amber-800">{boxes2Up.length} ({total2UpCopies} pcs)</b>)</>
+                ) : (
+                  <>(4칸용지: <b className="text-blue-700">{boxes4Up.length}개 ({total4UpCopies}장)</b> / 2칸용지: <b className="text-amber-800">{boxes2Up.length}개 ({total2UpCopies}장)</b>)</>
+                )}
               </span>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
               {/* Batch Copy Count Setters */}
               <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200 shadow-2xs text-[11px] font-bold">
-                <span className="text-slate-400 px-1 text-[10px] font-black">매수 일괄:</span>
+                <span className="text-slate-400 px-1 text-[10px] font-black">{isEn ? 'Batch Qty:' : '매수 일괄:'}</span>
                 <button
                   onClick={() => setAllPrintCounts(1)}
                   className="px-2 py-0.5 rounded-lg text-slate-700 hover:bg-slate-100 hover:text-slate-900 transition-colors"
-                  title="모든 카톤의 인쇄 매수를 1장으로 설정"
+                  title={isEn ? 'Set print count of all cartons to 1' : '모든 카톤의 인쇄 매수를 1장으로 설정'}
                 >
-                  각 1장
+                  {isEn ? '1 ea' : '각 1장'}
                 </button>
                 <button
                   onClick={() => setAllPrintCounts(2)}
                   className="px-2 py-0.5 rounded-lg text-slate-700 hover:bg-slate-100 hover:text-slate-900 transition-colors"
-                  title="모든 카톤의 인쇄 매수를 2장으로 설정"
+                  title={isEn ? 'Set print count of all cartons to 2' : '모든 카톤의 인쇄 매수를 2장으로 설정'}
                 >
-                  각 2장
+                  {isEn ? '2 ea' : '각 2장'}
                 </button>
                 <button
                   onClick={() => setAllPrintCounts(3)}
                   className="px-2 py-0.5 rounded-lg text-slate-700 hover:bg-slate-100 hover:text-slate-900 transition-colors"
-                  title="모든 카톤의 인쇄 매수를 3장으로 설정"
+                  title={isEn ? 'Set print count of all cartons to 3' : '모든 카톤의 인쇄 매수를 3장으로 설정'}
                 >
-                  각 3장
+                  {isEn ? '3 ea' : '각 3장'}
                 </button>
               </div>
 
@@ -1085,25 +1090,25 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
                     selectedBoxIds.size === totalBoxesCount ? 'bg-amber-100 text-amber-900' : 'text-slate-700 hover:bg-slate-100'
                   }`}
                 >
-                  전체 선택
+                  {isEn ? 'Select All' : '전체 선택'}
                 </button>
                 <button
                   onClick={selectOnly4Up}
                   className="px-2.5 py-1 text-[11px] font-black rounded-lg text-blue-700 hover:bg-blue-50 transition-colors"
                 >
-                  4칸만 선택
+                  {isEn ? '4-UP Only' : '4칸만 선택'}
                 </button>
                 <button
                   onClick={selectOnly2Up}
                   className="px-2.5 py-1 text-[11px] font-black rounded-lg text-amber-800 hover:bg-amber-100 transition-colors"
                 >
-                  2칸만 선택
+                  {isEn ? '2-UP Only' : '2칸만 선택'}
                 </button>
                 <button
                   onClick={clearSelection}
                   className="px-2.5 py-1 text-[11px] font-black rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors"
                 >
-                  선택 해제
+                  {isEn ? 'Clear' : '선택 해제'}
                 </button>
               </div>
 
@@ -1128,7 +1133,7 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
                 }}
                 className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-black transition-all flex items-center gap-1 shadow-xs"
               >
-                + 카톤 추가
+                {isEn ? '+ Add Carton' : '+ 카톤 추가'}
               </button>
             </div>
           </div>
@@ -1136,9 +1141,9 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
           {/* Bulk Edit Bar for Selected Cartons (개별 수정은 아래 각 카드에서 가능) */}
           <div className="bg-white border border-slate-200 px-4 py-3 rounded-2xl flex flex-wrap items-center gap-3 shadow-2xs">
             <div className="flex items-center gap-2 pr-2 border-r border-slate-200">
-              <span className="text-xs font-black text-slate-800 whitespace-nowrap">일괄 수정</span>
+              <span className="text-xs font-black text-slate-800 whitespace-nowrap">{isEn ? 'Bulk Edit' : '일괄 수정'}</span>
               <span className="text-[11px] font-bold text-amber-700 tabular-nums whitespace-nowrap">
-                선택 {selectedBoxIds.size}개
+                {isEn ? `${selectedBoxIds.size} selected` : `선택 ${selectedBoxIds.size}개`}
               </span>
             </div>
 
@@ -1149,7 +1154,7 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
                 type="text"
                 value={bulkModel}
                 onChange={(e) => setBulkModel(e.target.value)}
-                placeholder="일괄 모델명"
+                placeholder={isEn ? 'Bulk model name' : '일괄 모델명'}
                 className="w-36 px-2.5 py-1 text-xs font-bold border border-slate-200 rounded-lg bg-slate-50 focus:bg-white outline-none focus:ring-2 focus:ring-amber-500 uppercase"
               />
               <button
@@ -1160,7 +1165,7 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
                 disabled={selectedBoxIds.size === 0 || !bulkModel.trim()}
                 className="px-2.5 py-1 text-[11px] font-black rounded-lg bg-slate-900 text-white hover:bg-slate-700 disabled:opacity-30 transition-colors whitespace-nowrap"
               >
-                적용
+                {isEn ? 'Apply' : '적용'}
               </button>
             </div>
 
@@ -1185,7 +1190,7 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
                 type="text"
                 value={bulkMadeIn}
                 onChange={(e) => setBulkMadeIn(e.target.value)}
-                placeholder="직접입력"
+                placeholder={isEn ? 'Custom' : '직접입력'}
                 className="w-20 px-2 py-1 text-xs font-bold border border-slate-200 rounded-lg bg-slate-50 focus:bg-white outline-none focus:ring-2 focus:ring-amber-500 uppercase"
               />
               <button
@@ -1196,32 +1201,32 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
                 disabled={selectedBoxIds.size === 0 || !bulkMadeIn.trim()}
                 className="px-2 py-1 text-[11px] font-black rounded-lg bg-slate-900 text-white hover:bg-slate-700 disabled:opacity-30 transition-colors whitespace-nowrap"
               >
-                적용
+                {isEn ? 'Apply' : '적용'}
               </button>
             </div>
 
             {/* 규격 일괄 */}
             <div className="flex items-center gap-1 border-l border-slate-200 pl-3">
-              <span className="text-[11px] font-bold text-slate-500 whitespace-nowrap mr-0.5">규격</span>
+              <span className="text-[11px] font-bold text-slate-500 whitespace-nowrap mr-0.5">{isEn ? 'Layout' : '규격'}</span>
               <button
                 onClick={() => applyBulkUpdate({ layoutType: '4-UP' })}
                 disabled={selectedBoxIds.size === 0}
                 className="px-2.5 py-1 text-[11px] font-black rounded-lg bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 disabled:opacity-30 transition-colors whitespace-nowrap"
               >
-                4칸
+                {isEn ? '4-UP' : '4칸'}
               </button>
               <button
                 onClick={() => applyBulkUpdate({ layoutType: '2-UP' })}
                 disabled={selectedBoxIds.size === 0}
                 className="px-2.5 py-1 text-[11px] font-black rounded-lg bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 disabled:opacity-30 transition-colors whitespace-nowrap"
               >
-                2칸
+                {isEn ? '2-UP' : '2칸'}
               </button>
             </div>
 
             {/* 단위(UNIT) 일괄 */}
             <div className="flex items-center gap-1 border-l border-slate-200 pl-3">
-              <span className="text-[11px] font-bold text-slate-500 whitespace-nowrap">단위</span>
+              <span className="text-[11px] font-bold text-slate-500 whitespace-nowrap">{isEn ? 'Unit' : '단위'}</span>
               <input
                 type="text"
                 value={bulkUnit}
@@ -1237,13 +1242,13 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
                 disabled={selectedBoxIds.size === 0 || !bulkUnit.trim()}
                 className="px-2 py-1 text-[11px] font-black rounded-lg bg-slate-900 text-white hover:bg-slate-700 disabled:opacity-30 transition-colors whitespace-nowrap"
               >
-                적용
+                {isEn ? 'Apply' : '적용'}
               </button>
             </div>
 
             {/* 매수 직접 일괄 */}
             <div className="flex items-center gap-1 border-l border-slate-200 pl-3">
-              <span className="text-[11px] font-bold text-slate-500 whitespace-nowrap">매수</span>
+              <span className="text-[11px] font-bold text-slate-500 whitespace-nowrap">{isEn ? 'Copies' : '매수'}</span>
               <input
                 type="number"
                 min={1}
@@ -1262,7 +1267,7 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
                 disabled={selectedBoxIds.size === 0}
                 className="px-2 py-1 text-[11px] font-black rounded-lg bg-slate-900 text-white hover:bg-slate-700 disabled:opacity-30 transition-colors whitespace-nowrap"
               >
-                적용
+                {isEn ? 'Apply' : '적용'}
               </button>
             </div>
           </div>
@@ -1308,18 +1313,18 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
                             boxes: prev.boxes.map((b, i) => i === boxIdx ? { ...b, cartonNo: val } : b)
                           } : null);
                         }}
-                        placeholder="카톤"
+                        placeholder={isEn ? 'CTN' : '카톤'}
                       />
                     </div>
 
                     <div className="flex items-center gap-2">
                       {/* Print Copy Counter Stepper */}
                       <div className="flex items-center bg-slate-100 rounded-lg p-0.5 border border-slate-200">
-                        <span className="text-[10px] font-black text-slate-500 px-1.5">인쇄</span>
+                        <span className="text-[10px] font-black text-slate-500 px-1.5">{isEn ? 'Print' : '인쇄'}</span>
                         <button
                           onClick={() => updateBoxPrintCount(boxIdx, -1)}
                           className="w-5 h-5 flex items-center justify-center rounded bg-white hover:bg-slate-200 text-slate-700 font-black text-xs shadow-2xs"
-                          title="인쇄 매수 감소"
+                          title={isEn ? 'Decrease print count' : '인쇄 매수 감소'}
                         >
                           -
                         </button>
@@ -1334,11 +1339,11 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
                         <button
                           onClick={() => updateBoxPrintCount(boxIdx, 1)}
                           className="w-5 h-5 flex items-center justify-center rounded bg-white hover:bg-slate-200 text-slate-700 font-black text-xs shadow-2xs"
-                          title="인쇄 매수 증가"
+                          title={isEn ? 'Increase print count' : '인쇄 매수 증가'}
                         >
                           +
                         </button>
-                        <span className="text-[10px] font-bold text-slate-500 pr-1">장</span>
+                        <span className="text-[10px] font-bold text-slate-500 pr-1">{isEn ? 'pcs' : '장'}</span>
                       </div>
 
                       {/* Layout Type Toggle: 2칸 라벨 vs 4칸 라벨 */}
@@ -1355,15 +1360,15 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
                             ? 'bg-amber-600 text-white shadow-xs' 
                             : 'bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100'
                         }`}
-                        title="클릭하여 4칸(4-UP)과 2칸(2-UP) 규격 전환"
+                        title={isEn ? 'Click to switch between 4-UP and 2-UP layout' : '클릭하여 4칸(4-UP)과 2칸(2-UP) 규격 전환'}
                       >
-                        <span>{box.layoutType === '2-UP' ? '2칸' : '4칸'}</span>
+                        <span>{box.layoutType === '2-UP' ? (isEn ? '2-UP' : '2칸') : (isEn ? '4-UP' : '4칸')}</span>
                       </button>
 
                       {/* Delete Carton Button */}
                       <button
                         onClick={() => {
-                          if (confirm(`카톤 #${box.cartonNo} 라벨을 삭제하시겠습니까?`)) {
+                          if (confirm(isEn ? `Delete label for Carton #${box.cartonNo}?` : `카톤 #${box.cartonNo} 라벨을 삭제하시겠습니까?`)) {
                             setActiveDoc(prev => prev ? {
                               ...prev,
                               boxes: prev.boxes.filter((_, i) => i !== boxIdx)
@@ -1376,7 +1381,7 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
                           }
                         }}
                         className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
-                        title="카톤 삭제"
+                        title={isEn ? 'Delete Carton' : '카톤 삭제'}
                       >
                         <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -1429,7 +1434,7 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
                                       } : null);
                                     }}
                                     className="p-1 rounded text-rose-500 hover:text-rose-700 hover:bg-rose-50 font-black text-sm leading-none transition-colors"
-                                    title="품목 삭제"
+                                    title={isEn ? 'Delete Item' : '품목 삭제'}
                                   >
                                     ✕
                                   </button>
@@ -1542,11 +1547,11 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
                       }}
                       className="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1"
                     >
-                      + 품목 추가 (혼재 박스)
+                      {isEn ? '+ Add Item (Mixed Box)' : '+ 품목 추가 (혼재 박스)'}
                     </button>
 
                     <span className="text-[10px] font-bold text-slate-400">
-                      {box.items.length}개 품목 포함
+                      {isEn ? `${box.items.length} items` : `${box.items.length}개 품목 포함`}
                     </span>
                   </div>
                 </div>
@@ -1571,26 +1576,26 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
               </svg>
             </span>
             <div>
-              <h1 className="text-3xl font-black text-slate-900">PACKING LABEL (패킹 라벨)</h1>
-              <p className="text-slate-500 text-xs mt-0.5">폼텍 4칸 / 2칸 라벨용지 카톤박스 부착용 라벨 관리</p>
+              <h1 className="text-3xl font-black text-slate-900">{isEn ? 'PACKING LABEL' : 'PACKING LABEL (패킹 라벨)'}</h1>
+              <p className="text-slate-500 text-xs mt-0.5">{isEn ? 'Carton box sticker labels for 4-UP / 2-UP label sheets' : '폼텍 4칸 / 2칸 라벨용지 카톤박스 부착용 라벨 관리'}</p>
             </div>
           </div>
 
           <div className="flex items-center gap-4 mt-4">
-            <p className="text-slate-500 text-xs font-bold">총 {filteredDocs.length}개 저장된 라벨 문서</p>
+            <p className="text-slate-500 text-xs font-bold">{isEn ? `Total ${filteredDocs.length} saved label documents` : `총 ${filteredDocs.length}개 저장된 라벨 문서`}</p>
             <div className="h-4 w-[1px] bg-slate-300" />
             <div className="flex bg-slate-200 p-1 rounded-xl">
               <button
                 onClick={() => setViewMode('ICON')}
                 className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${viewMode === 'ICON' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
               >
-                아이콘 보기
+                {isEn ? 'Grid' : '아이콘 보기'}
               </button>
               <button
                 onClick={() => setViewMode('LIST')}
                 className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${viewMode === 'LIST' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
               >
-                리스트 보기
+                {isEn ? 'List' : '리스트 보기'}
               </button>
             </div>
           </div>
@@ -1601,7 +1606,7 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
           <div className="relative flex-1 sm:w-64">
             <input
               type="text"
-              placeholder="날짜, 수신처, 모델명 검색..."
+              placeholder={isEn ? 'Search date, consignee, model...' : '날짜, 수신처, 모델명 검색...'}
               className="w-full pl-9 pr-4 py-2.5 rounded-2xl border border-slate-200 focus:ring-2 focus:ring-amber-500 outline-none text-xs font-bold bg-white shadow-xs"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
@@ -1619,14 +1624,14 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
             <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
             </svg>
-            인보이스에서 불러오기
+            {isEn ? 'Import from Invoice' : '인보이스에서 불러오기'}
           </button>
 
           <button
             onClick={createBlankDoc}
             className="px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-black rounded-2xl shadow-sm transition-all flex items-center justify-center gap-1.5 whitespace-nowrap"
           >
-            + 직접 작성
+            {isEn ? '+ Create Blank' : '+ 직접 작성'}
           </button>
         </div>
       </div>
@@ -1640,16 +1645,16 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
             </svg>
           </div>
           <div>
-            <h3 className="text-lg font-black text-slate-800">등록된 패킹 라벨 문서가 없습니다</h3>
+            <h3 className="text-lg font-black text-slate-800">{isEn ? 'No Packing Label Documents Found' : '등록된 패킹 라벨 문서가 없습니다'}</h3>
             <p className="text-xs font-bold text-slate-400 mt-1">
-              [인보이스에서 불러오기] 또는 [+ 직접 작성]으로 라벨을 편집한 후 [저장]을 눌러 보관하세요.
+              {isEn ? 'Click [Import from Invoice] or [+ Create Blank] to edit labels, then click [Save].' : '[인보이스에서 불러오기] 또는 [+ 직접 작성]으로 라벨을 편집한 후 [저장]을 눌러 보관하세요.'}
             </p>
           </div>
           <button
             onClick={() => setIsImportModalOpen(true)}
             className="px-5 py-2.5 bg-amber-500 text-white text-xs font-black rounded-xl hover:bg-amber-600 transition-colors inline-block"
           >
-            인보이스 선택하여 라벨 만들기
+            {isEn ? 'Select Invoice & Create Labels' : '인보이스 선택하여 라벨 만들기'}
           </button>
         </div>
       ) : viewMode === 'ICON' ? (
@@ -1687,12 +1692,12 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
-                            if (confirm(`'${doc.date} / ${doc.recipient}' 라벨 문서를 삭제하시겠습니까?`)) {
+                            if (confirm(isEn ? `Delete label document '${doc.date} / ${doc.recipient}'?` : `'${doc.date} / ${doc.recipient}' 라벨 문서를 삭제하시겠습니까?`)) {
                               handleDeleteDoc(doc.id);
                             }
                           }}
                           className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition-colors"
-                          title="문서 삭제"
+                          title={isEn ? 'Delete Document' : '문서 삭제'}
                         >
                           <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -1710,7 +1715,7 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
 
                   {/* Recipient / Title */}
                   <h3 className="text-sm font-black text-slate-900 mb-1.5 truncate group-hover:text-amber-600 transition-colors" title={doc.recipient}>
-                    {doc.recipient || '(수신처 미지정)'}
+                    {doc.recipient || (isEn ? '(No Consignee)' : '(수신처 미지정)')}
                   </h3>
 
                   {/* Model Summary */}
@@ -1727,14 +1732,14 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
                 {/* Footer Bar */}
                 <div className="flex justify-between items-end pt-2.5 border-t border-slate-100">
                   <div className="flex flex-col">
-                    <span className="text-[8px] font-black text-slate-400 uppercase tracking-tighter">카톤 수</span>
+                    <span className="text-[8px] font-black text-slate-400 uppercase tracking-tighter">{isEn ? 'Cartons' : '카톤 수'}</span>
                     <span className="text-sm font-black text-slate-900 tracking-tight">
                       {totalBoxes} <span className="text-[10px] font-normal text-slate-500">CTN</span>
                     </span>
                   </div>
 
                   {/* Author */}
-                  <div className="flex items-center gap-1" title={`작성자: ${author}`}>
+                  <div className="flex items-center gap-1" title={isEn ? `Author: ${author}` : `작성자: ${author}`}>
                     <div className="w-4 h-4 rounded-full bg-amber-100 text-amber-800 flex items-center justify-center border border-amber-200">
                       <span className="text-[7px] font-black">{author.slice(0, 2)}</span>
                     </div>
@@ -1750,12 +1755,12 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
           <table className="w-full text-left border-collapse min-w-[800px]">
             <thead>
               <tr className="bg-amber-50/50 border-b border-amber-100">
-                <th className="px-6 py-5 text-[10px] font-black text-amber-900 uppercase tracking-widest">날짜</th>
-                <th className="px-6 py-5 text-[10px] font-black text-amber-900 uppercase tracking-widest">수신처 (CONSIGNEE)</th>
-                <th className="px-6 py-5 text-[10px] font-black text-amber-900 uppercase tracking-widest">참조 인보이스</th>
-                <th className="px-6 py-5 text-[10px] font-black text-amber-900 uppercase tracking-widest">대표 모델</th>
-                <th className="px-6 py-5 text-[10px] font-black text-amber-900 uppercase tracking-widest">카톤 수</th>
-                <th className="px-6 py-5 text-[10px] font-black text-amber-900 uppercase tracking-widest text-right">작성자 / 관리</th>
+                <th className="px-6 py-5 text-[10px] font-black text-amber-900 uppercase tracking-widest">{isEn ? 'Date' : '날짜'}</th>
+                <th className="px-6 py-5 text-[10px] font-black text-amber-900 uppercase tracking-widest">{isEn ? 'Consignee' : '수신처 (CONSIGNEE)'}</th>
+                <th className="px-6 py-5 text-[10px] font-black text-amber-900 uppercase tracking-widest">{isEn ? 'Ref Invoice' : '참조 인보이스'}</th>
+                <th className="px-6 py-5 text-[10px] font-black text-amber-900 uppercase tracking-widest">{isEn ? 'Main Model' : '대표 모델'}</th>
+                <th className="px-6 py-5 text-[10px] font-black text-amber-900 uppercase tracking-widest">{isEn ? 'Cartons' : '카톤 수'}</th>
+                <th className="px-6 py-5 text-[10px] font-black text-amber-900 uppercase tracking-widest text-right">{isEn ? 'Author / Action' : '작성자 / 관리'}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50">
@@ -1776,7 +1781,7 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
                     </td>
                     <td className="px-6 py-4">
                       <div className="font-black text-slate-900 group-hover:text-amber-600 transition-colors">
-                        {doc.recipient || '(수신처 미지정)'}
+                        {doc.recipient || (isEn ? '(No Consignee)' : '(수신처 미지정)')}
                       </div>
                     </td>
                     <td className="px-6 py-4">
@@ -1804,12 +1809,12 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
-                              if (confirm(`'${doc.date} / ${doc.recipient}' 라벨 문서를 삭제하시겠습니까?`)) {
+                              if (confirm(isEn ? `Delete label document '${doc.date} / ${doc.recipient}'?` : `'${doc.date} / ${doc.recipient}' 라벨 문서를 삭제하시겠습니까?`)) {
                                 handleDeleteDoc(doc.id);
                               }
                             }}
                             className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50"
-                            title="삭제"
+                            title={isEn ? 'Delete' : '삭제'}
                           >
                             <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -1832,8 +1837,8 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
           <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden">
             <div className="p-6 border-b flex justify-between items-center bg-amber-50/50">
               <div>
-                <h3 className="text-lg font-black text-slate-900">패킹리스트 불러오기</h3>
-                <p className="text-xs font-bold text-slate-500 mt-0.5">라벨을 생성할 인보이스 문서를 선택하세요</p>
+                <h3 className="text-lg font-black text-slate-900">{isEn ? 'Import Packing List' : '패킹리스트 불러오기'}</h3>
+                <p className="text-xs font-bold text-slate-500 mt-0.5">{isEn ? 'Select an invoice document to generate labels' : '라벨을 생성할 인보이스 문서를 선택하세요'}</p>
               </div>
               <button
                 onClick={() => setIsImportModalOpen(false)}
@@ -1845,7 +1850,7 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
 
             <div className="p-6 overflow-y-auto space-y-3 flex-1">
               {availableInvoices.length === 0 ? (
-                <p className="text-center text-slate-400 py-10 font-bold">저장된 인보이스가 없습니다.</p>
+                <p className="text-center text-slate-400 py-10 font-bold">{isEn ? 'No saved invoices found.' : '저장된 인보이스가 없습니다.'}</p>
               ) : (
                 availableInvoices.map(inv => {
                   const invDate = inv.invoiceDate || inv.createdAt?.split('T')[0] || '';
@@ -1868,12 +1873,12 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
                           {inv.consigneeName}
                         </h4>
                         <p className="text-[11px] font-bold text-slate-500 mt-0.5">
-                          카톤 지정 품목 {totalItems}개 / {inv.currencySymbol}{inv.totalAmount || '0'}
+                          {isEn ? `${totalItems} carton-assigned items` : `카톤 지정 품목 ${totalItems}개`} / {inv.currencySymbol}{inv.totalAmount || '0'}
                         </p>
                       </div>
 
                       <button className="px-3 py-1.5 bg-amber-500 group-hover:bg-amber-600 text-white rounded-xl text-xs font-black transition-colors">
-                        라벨 생성 ➔
+                        {isEn ? 'Create Labels ➔' : '라벨 생성 ➔'}
                       </button>
                     </div>
                   );
@@ -1886,7 +1891,7 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
                 onClick={() => setIsImportModalOpen(false)}
                 className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-200 rounded-xl"
               >
-                닫기
+                {isEn ? 'Close' : '닫기'}
               </button>
             </div>
           </div>

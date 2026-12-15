@@ -96,6 +96,24 @@ const formatCompletionDate = (isoString: string, isVietnam: boolean = true) => {
 };
 
 const VietnamOrderView: React.FC<VietnamOrderViewProps> = ({ sub, currentUser, setView, dataVersion }) => {
+  const isEn = !!currentUser.englishMode;
+  const getSubLabel = (s: string) => {
+    if (!isEn) return s;
+    const map: Record<string, string> = {
+      [VietnamSubCategory.CREATE_ROOT]: 'Create VN Doc',
+      [VietnamSubCategory.ORDER]: 'VN Order',
+      [VietnamSubCategory.METAL_ORDER]: 'VN METAL PO',
+      [VietnamSubCategory.PAYMENT]: 'VN Payment Req',
+      [VietnamSubCategory.TEMPORARY]: 'VN Drafts',
+      [VietnamSubCategory.PENDING]: 'VN Pending',
+      [VietnamSubCategory.REJECTED]: 'VN Rejected',
+      [VietnamSubCategory.COMPLETED_ROOT]: 'VN Approved',
+      [VietnamSubCategory.ORDER_COMPLETED]: 'VN Order Completed',
+      [VietnamSubCategory.METAL_ORDER_COMPLETED]: 'VN METAL PO Completed',
+      [VietnamSubCategory.PAYMENT_COMPLETED]: 'VN Payment Completed',
+    };
+    return map[s] || s;
+  };
   const [items, setItems] = useState<VietnamOrderItem[]>([]);
   const [activeItem, setActiveItem] = useState<VietnamOrderItem | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
@@ -474,7 +492,7 @@ const VietnamOrderView: React.FC<VietnamOrderViewProps> = ({ sub, currentUser, s
 
     setIsFileSelectorOpen(false);
     setTargetRowIdForFile(null);
-    alert('파일이 품명에 링크되었습니다.');
+    alert(isEn ? 'File linked to the item.' : '파일이 품명에 링크되었습니다.');
   };
 
   const handlePaste = (e: React.ClipboardEvent, startRowIdx: number, startColIdx: number, docTypeStr: 'METAL' | 'ORDER' | 'PAYMENT') => {
@@ -978,7 +996,7 @@ const VietnamOrderView: React.FC<VietnamOrderViewProps> = ({ sub, currentUser, s
   };
 
   const handleSubmit = async (isTemp: boolean = false) => {
-    if (!vClientName.trim()) { alert('수신처(Khách hàng)를 입력해 주세요.'); return; }
+    if (!vClientName.trim()) { alert(isEn ? 'Please enter the recipient (Khách hàng).' : '수신처(Khách hàng)를 입력해 주세요.'); return; }
     
     let docType: 'ORDER' | 'PAYMENT' | 'METAL' = 'ORDER';
     if (editingId) {
@@ -992,7 +1010,7 @@ const VietnamOrderView: React.FC<VietnamOrderViewProps> = ({ sub, currentUser, s
 
     const targetStatus = isTemp ? VietnamSubCategory.TEMPORARY : VietnamSubCategory.PENDING;
 
-    if (docType === 'METAL' && !vModelName.trim()) { alert('기종(Model)을 입력해 주세요.'); return; }
+    if (docType === 'METAL' && !vModelName.trim()) { alert(isEn ? 'Please enter the Model.' : '기종(Model)을 입력해 주세요.'); return; }
 
     const finalTitle = (docType === 'METAL' && !isTemp) ? `${vClientName}_${vModelName}` : vTitle;
 
@@ -1038,7 +1056,9 @@ const VietnamOrderView: React.FC<VietnamOrderViewProps> = ({ sub, currentUser, s
           sendJandiNotification('VN', 'REQUEST', finalTitle, '의순', vDate);
         }
         
-        alert(isTemp ? '임시저장되었습니다.' : '수정 완료되어 결재 대기로 재전송되었습니다.');
+        alert(isTemp
+          ? (isEn ? 'Saved as draft.' : '임시저장되었습니다.')
+          : (isEn ? 'Updated and resubmitted for approval.' : '수정 완료되어 결재 대기로 재전송되었습니다.'));
         setEditingId(null);
     } else {
         const newItem: VietnamOrderItem = {
@@ -1058,7 +1078,9 @@ const VietnamOrderView: React.FC<VietnamOrderViewProps> = ({ sub, currentUser, s
           sendJandiNotification('VN', 'REQUEST', finalTitle, '의순', vDate);
         }
         
-        alert(isTemp ? '임시저장되었습니다.' : '작성 결재가 완료되어 결재 대기로 전송되었습니다.');
+        alert(isTemp
+          ? (isEn ? 'Saved as draft.' : '임시저장되었습니다.')
+          : (isEn ? 'Completed and submitted for approval.' : '작성 결재가 완료되어 결재 대기로 전송되었습니다.'));
     }
     setView({ type: 'VIETNAM', sub: targetStatus });
   };
@@ -1079,10 +1101,10 @@ const VietnamOrderView: React.FC<VietnamOrderViewProps> = ({ sub, currentUser, s
     const userInit = currentUser.initials.toLowerCase().trim();
     const isMaster = currentUser.loginId === 'AJ5200';
     
-    if (type === 'head' && !isMaster && userInit !== '의순') { alert('법인장 결재 권한이 없습니다. (의순 전용)'); return; }
-    if (type === 'ceo' && !isMaster && userInit !== 'david') { alert('대표 결재 권한이 없습니다. (DAVID 전용)'); return; }
+    if (type === 'head' && !isMaster && userInit !== '의순') { alert(isEn ? 'No VN Head approval permission. (Authorized only)' : '법인장 결재 권한이 없습니다. (의순 전용)'); return; }
+    if (type === 'ceo' && !isMaster && userInit !== 'david') { alert(isEn ? 'No CEO approval permission. (DAVID only)' : '대표 결재 권한이 없습니다. (DAVID 전용)'); return; }
 
-    if (!window.confirm('결재를 승인하시겠습니까?')) {
+    if (!window.confirm(isEn ? 'Approve this document?' : '결재를 승인하시겠습니까?')) {
       return;
     }
 
@@ -1110,12 +1132,12 @@ const VietnamOrderView: React.FC<VietnamOrderViewProps> = ({ sub, currentUser, s
         sendJandiNotification('VN', 'COMPLETE', item.title, item.authorId, item.date);
     }
 
-    alert('결재 승인이 완료되었습니다.');
+    alert(isEn ? 'Approval completed.' : '결재 승인이 완료되었습니다.');
     setActiveItem(null);
   };
 
   const handleRejectAction = () => {
-    if (!rejectingItem || !rejectReasonText.trim()) { alert('반송 사유를 입력해 주세요.'); return; }
+    if (!rejectingItem || !rejectReasonText.trim()) { alert(isEn ? 'Please enter a rejection reason.' : '반송 사유를 입력해 주세요.'); return; }
     let updatedDoc: VietnamOrderItem | undefined;
     const updated = items.map(it => {
       if (it.id === rejectingItem.id) {
@@ -1132,7 +1154,7 @@ const VietnamOrderView: React.FC<VietnamOrderViewProps> = ({ sub, currentUser, s
     // JANDI 알림: 반송 시 작성자에게 알림
     sendJandiNotification('VN', 'REJECT', rejectingItem.title, rejectingItem.authorId, rejectingItem.date);
 
-    alert('문서가 반송 처리되었습니다.');
+    alert(isEn ? 'Document rejected.' : '문서가 반송 처리되었습니다.');
     setRejectingItem(null);
     setRejectReasonText('');
     setActiveItem(null);
@@ -1148,18 +1170,18 @@ const VietnamOrderView: React.FC<VietnamOrderViewProps> = ({ sub, currentUser, s
     );
 
     if (!isMaster && !isAuthor) {
-      alert('삭제 권한이 없습니다.');
+      alert(isEn ? 'No delete permission.' : '삭제 권한이 없습니다.');
       return;
     }
 
-    if (!confirm('정말로 삭제하시겠습니까? 삭제된 문서는 휴지통으로 이동합니다.')) return;
+    if (!confirm(isEn ? 'Are you sure you want to delete this? Deleted documents move to Trash.' : '정말로 삭제하시겠습니까? 삭제된 문서는 휴지통으로 이동합니다.')) return;
 
     try {
       await deleteSingleDoc('vn_purchase_orders', id, itemToDelete);
       const updated = items.filter(it => it.id !== id);
       saveVietnamItems(updated);
       setDeletingId(null);
-      alert('삭제되어 휴지통으로 이동했습니다.');
+      alert(isEn ? 'Deleted and moved to Trash.' : '삭제되어 휴지통으로 이동했습니다.');
     } catch (e) {
       console.error('[Delete Failed]', e);
     }
@@ -1179,7 +1201,7 @@ const VietnamOrderView: React.FC<VietnamOrderViewProps> = ({ sub, currentUser, s
       return it;
     });
     saveVietnamItems(updated, updatedDoc);
-    alert('확인 처리가 완료되어 보관함으로 이동되었습니다.');
+    alert(isEn ? 'Verified and moved to archive.' : '확인 처리가 완료되어 보관함으로 이동되었습니다.');
     setActiveItem(null);
   };
 
@@ -1212,17 +1234,17 @@ const VietnamOrderView: React.FC<VietnamOrderViewProps> = ({ sub, currentUser, s
   // VN작성(CREATE_ROOT) 메인 화면
   if (sub === VietnamSubCategory.CREATE_ROOT) {
     const vnTypes = [
-      { id: VietnamSubCategory.ORDER, label: 'VN주문서', desc: '베트남용 물품 주문서 작성', icon: '01' },
-      { id: VietnamSubCategory.METAL_ORDER, label: 'VN METAL발주서', desc: '베트남용 메탈 발주서 작성', icon: '02' },
-      { id: VietnamSubCategory.PAYMENT, label: 'VN지불요청서', desc: '베트남용 지불 요청서 작성', icon: '03' },
-      { id: VietnamSubCategory.TEMPORARY, label: 'VN임시저장', desc: '작성 중인 문서 보관함', icon: '04' }
+      { id: VietnamSubCategory.ORDER, label: isEn ? 'VN Order' : 'VN주문서', desc: isEn ? 'Create Vietnam Purchase Order' : '베트남용 물품 주문서 작성', icon: '01' },
+      { id: VietnamSubCategory.METAL_ORDER, label: isEn ? 'VN METAL PO' : 'VN METAL발주서', desc: isEn ? 'Create Vietnam Metal PO' : '베트남용 메탈 발주서 작성', icon: '02' },
+      { id: VietnamSubCategory.PAYMENT, label: isEn ? 'VN Payment Req' : 'VN지불요청서', desc: isEn ? 'Create Vietnam Payment Request' : '베트남용 지불 요청서 작성', icon: '03' },
+      { id: VietnamSubCategory.TEMPORARY, label: isEn ? 'VN Drafts' : 'VN임시저장', desc: isEn ? 'Draft Documents Archive' : '작성 중인 문서 보관함', icon: '04' }
     ];
 
     return (
       <div className="space-y-8 py-12 animate-in fade-in zoom-in duration-500">
         <div className="text-center max-w-2xl mx-auto">
-          <h2 className="text-3xl md:text-4xl font-black text-black mb-3 tracking-tight">VN작성 하위 목록</h2>
-          <p className="text-slate-500 font-medium text-lg px-4">작성하고자 하는 서식을 선택하십시오.</p>
+          <h2 className="text-3xl md:text-4xl font-black text-black mb-3 tracking-tight">{isEn ? 'Create Vietnam Document' : 'VN작성 하위 목록'}</h2>
+          <p className="text-slate-500 font-medium text-lg px-4">{isEn ? 'Select a form to create.' : '작성하고자 하는 서식을 선택하십시오.'}</p>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-5xl mx-auto px-4 mt-12">
           {vnTypes.map((type) => (
@@ -1240,7 +1262,7 @@ const VietnamOrderView: React.FC<VietnamOrderViewProps> = ({ sub, currentUser, s
               <h3 className={`text-2xl font-black text-black transition-colors mb-2 ${type.id === VietnamSubCategory.TEMPORARY ? 'group-hover:text-amber-600' : (type.id === VietnamSubCategory.PAYMENT ? 'group-hover:text-rose-600' : 'group-hover:text-indigo-600')}`}>{type.label}</h3>
               <p className="text-slate-400 text-sm font-medium mb-6">{type.desc}</p>
               <div className="mt-auto inline-flex items-center gap-2 px-6 py-2.5 bg-slate-50 text-slate-500 group-hover:bg-slate-900 group-hover:text-white rounded-full text-xs font-black uppercase tracking-widest transition-all">
-                {type.id === VietnamSubCategory.TEMPORARY ? '보관함 열기' : '작성 시작'}
+                {type.id === VietnamSubCategory.TEMPORARY ? (isEn ? 'Open Drafts' : '보관함 열기') : (isEn ? 'Start Writing' : '작성 시작')}
               </div>
             </button>
           ))}
@@ -1261,8 +1283,8 @@ const VietnamOrderView: React.FC<VietnamOrderViewProps> = ({ sub, currentUser, s
         <div className="bg-white rounded-[2rem] p-8 w-full max-w-3xl shadow-2xl animate-in fade-in zoom-in duration-300 flex flex-col max-h-[80vh] min-h-[400px]">
           <div className="flex justify-between items-center mb-6">
             <div>
-              <h3 className="text-2xl font-black text-black">파일 링크 선택</h3>
-              <p className="text-sm text-slate-500 font-bold mt-1">품명(Item)에 연결할 PDF 도면 파일을 선택하세요.</p>
+              <h3 className="text-2xl font-black text-black">{isEn ? 'Select File to Link' : '파일 링크 선택'}</h3>
+              <p className="text-sm text-slate-500 font-bold mt-1">{isEn ? 'Select a PDF drawing file to link to this item.' : '품명(Item)에 연결할 PDF 도면 파일을 선택하세요.'}</p>
             </div>
             <button onClick={() => { setIsFileSelectorOpen(false); setTargetRowIdForFile(null); }} className="p-2 text-slate-400 hover:text-black">
               <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12"/></svg>
@@ -1272,7 +1294,7 @@ const VietnamOrderView: React.FC<VietnamOrderViewProps> = ({ sub, currentUser, s
           <div className="mb-4">
             <input 
               type="text" 
-              placeholder="파일명 검색..." 
+              placeholder={isEn ? 'Search filename...' : '파일명 검색...'} 
               className="w-full px-5 py-3 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500 font-bold"
               value={fileSearchTerm}
               onChange={(e) => setFileSearchTerm(e.target.value)}
@@ -1283,7 +1305,7 @@ const VietnamOrderView: React.FC<VietnamOrderViewProps> = ({ sub, currentUser, s
             {isFilesLoading ? (
               <div className="absolute inset-0 flex flex-col items-center justify-center bg-white/80 z-10">
                 <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mb-4"></div>
-                <p className="text-slate-600 font-bold animate-pulse">파일 목록을 불러오는 중입니다...</p>
+                <p className="text-slate-600 font-bold animate-pulse">{isEn ? 'Loading file list...' : '파일 목록을 불러오는 중입니다...'}</p>
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-2">
@@ -1302,11 +1324,11 @@ const VietnamOrderView: React.FC<VietnamOrderViewProps> = ({ sub, currentUser, s
                           <p className="text-[10px] text-slate-400 font-bold uppercase">{new Date(file.created_at).toLocaleDateString()}</p>
                         </div>
                       </div>
-                      <span className="px-4 py-1 bg-white border rounded-lg text-[10px] font-black text-blue-600 uppercase tracking-widest">선택</span>
+                      <span className="px-4 py-1 bg-white border rounded-lg text-[10px] font-black text-blue-600 uppercase tracking-widest">{isEn ? 'Select' : '선택'}</span>
                     </button>
                   );
                 })}
-                {files.length === 0 && <div className="py-20 text-center text-slate-400 font-bold italic">업로드된 파일이 없습니다.</div>}
+                {files.length === 0 && <div className="py-20 text-center text-slate-400 font-bold italic">{isEn ? 'No uploaded files.' : '업로드된 파일이 없습니다.'}</div>}
               </div>
             )}
           </div>
@@ -1590,7 +1612,7 @@ const VietnamOrderView: React.FC<VietnamOrderViewProps> = ({ sub, currentUser, s
                                                             <button 
                                                                 onClick={(e) => { e.stopPropagation(); handleDeleteImage(row.id); }} 
                                                                 className="absolute top-1 right-1 bg-red-600 hover:bg-red-700 text-white w-5 h-5 rounded-full flex items-center justify-center shadow-md no-print opacity-0 group-hover/img:opacity-100 transition-opacity z-20"
-                                                                title="이미지 삭제"
+                                                                title={isEn ? 'Delete Image' : '이미지 삭제'}
                                                             >
                                                                 <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M6 18L18 6M6 6l12 12"/>
@@ -1625,7 +1647,7 @@ const VietnamOrderView: React.FC<VietnamOrderViewProps> = ({ sub, currentUser, s
                                                       <button 
                                                         onClick={(e) => { e.stopPropagation(); window.open(row.fileUrl, '_blank'); }}
                                                         className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center justify-center no-print"
-                                                        title="도면 파일 보기"
+                                                        title={isEn ? 'View Drawing File' : '도면 파일 보기'}
                                                       >
                                                         <div className="w-2.5 h-2.5 bg-red-500 rounded-full shadow-[0_0_5px_rgba(239,68,68,0.5)] hover:scale-125 transition-transform"></div>
                                                       </button>
@@ -1671,7 +1693,7 @@ const VietnamOrderView: React.FC<VietnamOrderViewProps> = ({ sub, currentUser, s
                                                         <button 
                                                           onClick={(e) => { e.stopPropagation(); window.open(row.fileUrl, '_blank'); }}
                                                           className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center justify-center no-print"
-                                                          title="도면 파일 보기"
+                                                          title={isEn ? 'View Drawing File' : '도면 파일 보기'}
                                                         >
                                                           <div className="w-2.5 h-2.5 bg-red-500 rounded-full shadow-[0_0_5px_rgba(239,68,68,0.5)] hover:scale-125 transition-transform"></div>
                                                         </button>
@@ -1778,15 +1800,15 @@ const VietnamOrderView: React.FC<VietnamOrderViewProps> = ({ sub, currentUser, s
 
           {!isReadOnly && (
               <div className="mt-8 flex justify-center gap-4 no-print pb-8">
-                  <button onClick={() => handleSubmit(true)} className="px-10 py-4 bg-slate-400 text-white rounded-2xl font-black text-xl shadow-xl hover:bg-slate-500 active:scale-95 transition-all">임시 저장 (Lưu tạm)</button>
-                  <button onClick={() => handleSubmit(false)} className="px-16 py-4 bg-indigo-600 text-white rounded-2xl font-black text-xl shadow-xl hover:bg-indigo-700 active:scale-95 transition-all">VN {isPayDoc ? '지불요청' : (isMetalDoc ? 'METAL 발주' : '주문서')} 작성완료 (Hoàn tất)</button>
+                  <button onClick={() => handleSubmit(true)} className="px-10 py-4 bg-slate-400 text-white rounded-2xl font-black text-xl shadow-xl hover:bg-slate-500 active:scale-95 transition-all">{isEn ? 'Save Draft' : '임시 저장 (Lưu tạm)'}</button>
+                  <button onClick={() => handleSubmit(false)} className="px-16 py-4 bg-indigo-600 text-white rounded-2xl font-black text-xl shadow-xl hover:bg-indigo-700 active:scale-95 transition-all">{isEn ? (isPayDoc ? 'Complete VN Payment' : (isMetalDoc ? 'Complete VN METAL PO' : 'Complete VN PO')) : `VN ${isPayDoc ? '지불요청' : (isMetalDoc ? 'METAL 발주' : '주문서')} 작성완료 (Hoàn tất)`}</button>
               </div>
           )}
 
           {isReadOnly && data.stamps.final && (
             <div className="mt-12 pt-4 border-t border-slate-100 flex justify-end gap-6 text-[10px] font-bold text-slate-400 no-print">
-                <span>확인: {data.stamps.final.userId}</span>
-                <span>확인일시: {formatCompletionDate(data.stamps.final.timestamp, true)}</span>
+                <span>{isEn ? 'Verified:' : '확인:'} {data.stamps.final.userId}</span>
+                <span>{isEn ? 'Verified At:' : '확인일시:'} {formatCompletionDate(data.stamps.final.timestamp, true)}</span>
             </div>
           )}
 
@@ -1838,16 +1860,16 @@ const VietnamOrderView: React.FC<VietnamOrderViewProps> = ({ sub, currentUser, s
             <button onClick={handleUndo} disabled={undoStack.length === 0} className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-black text-xs shadow-xl transition-all ${undoStack.length > 0 ? 'bg-slate-700 text-white hover:bg-black' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}`}>Undo ({undoStack.length})</button>
             {editingId && (
               <span className={`px-3 py-1 rounded-full text-[10px] font-black animate-pulse border uppercase ${items.find(it => it.id === editingId)?.status === VietnamSubCategory.TEMPORARY ? 'bg-amber-50 text-amber-600 border-amber-200' : 'bg-red-50 text-red-600 border-red-200'}`}>
-                {items.find(it => it.id === editingId)?.status === VietnamSubCategory.TEMPORARY ? '임시저장 수정 중' : '반송 건 수정 중'}
+                {items.find(it => it.id === editingId)?.status === VietnamSubCategory.TEMPORARY ? (isEn ? 'Editing Draft' : '임시저장 수정 중') : (isEn ? 'Editing Rejected' : '반송 건 수정 중')}
               </span>
             )}
           </div>
           <div className="flex gap-2">
-            <button onClick={() => setIsVnVendorManagerOpen(true)} className="px-5 py-2 bg-slate-900 text-white rounded-xl font-black text-xs shadow-lg hover:bg-slate-700 active:scale-95 transition-all">Khách hàng (수신처 관리)</button>
+            <button onClick={() => setIsVnVendorManagerOpen(true)} className="px-5 py-2 bg-slate-900 text-white rounded-xl font-black text-xs shadow-lg hover:bg-slate-700 active:scale-95 transition-all">{isEn ? 'Manage Recipients' : 'Khách hàng (수신처 관리)'}</button>
             {docType === 'PAYMENT' && (
-              <button onClick={() => setIsVnBankVendorManagerOpen(true)} className="px-5 py-2 bg-indigo-600 text-white rounded-xl font-black text-xs shadow-lg hover:bg-indigo-700 active:scale-95 transition-all">Thụ hưởng (은행 관리)</button>
+              <button onClick={() => setIsVnBankVendorManagerOpen(true)} className="px-5 py-2 bg-indigo-600 text-white rounded-xl font-black text-xs shadow-lg hover:bg-indigo-700 active:scale-95 transition-all">{isEn ? 'Manage Bank' : 'Thụ hưởng (은행 관리)'}</button>
             )}
-            <button onClick={handlePrint} className="px-6 py-2 bg-blue-600 text-white rounded-xl font-black text-xs shadow-lg hover:bg-blue-700">PDF 저장 / 인쇄</button>
+            <button onClick={handlePrint} className="px-6 py-2 bg-blue-600 text-white rounded-xl font-black text-xs shadow-lg hover:bg-blue-700">{isEn ? 'PDF Save / Print' : 'PDF 저장 / 인쇄'}</button>
           </div>
         </div>
 
@@ -1855,21 +1877,21 @@ const VietnamOrderView: React.FC<VietnamOrderViewProps> = ({ sub, currentUser, s
           <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[150] flex items-center justify-center p-4 no-print">
             <div className="bg-white rounded-[2.5rem] p-8 w-full max-w-2xl shadow-2xl animate-in fade-in zoom-in duration-300 flex flex-col max-h-[85vh]">
               <div className="flex justify-between items-center mb-6">
-                <h3 className="text-2xl font-black text-black">베트남 수신처(Khách hàng) 관리</h3>
+                <h3 className="text-2xl font-black text-black">{isEn ? 'Manage VN Recipients (Khách hàng)' : '베트남 수신처(Khách hàng) 관리'}</h3>
                 <button onClick={() => setIsVnVendorManagerOpen(false)} className="p-2 text-slate-400 hover:text-black">
                   <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
               </div>
               <div className="space-y-3 mb-6 p-6 bg-slate-50 rounded-3xl border border-slate-200">
-                <input type="text" value={newVnVendor.name} onChange={e => setNewVnVendor({...newVnVendor, name: e.target.value})} placeholder="수신처 상호명" className="w-full px-4 py-2 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-indigo-500 font-bold"/>
-                <input type="text" value={newVnVendor.address} onChange={e => setNewVnVendor({...newVnVendor, address: e.target.value})} placeholder="수신처 주소" className="w-full px-4 py-2 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-indigo-500 font-bold"/>
-                <input type="text" value={newVnVendor.taxId} onChange={e => setNewVnVendor({...newVnVendor, taxId: e.target.value})} placeholder="Mã số thuế (사업자번호)" className="w-full px-4 py-2 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-indigo-500 font-bold"/>
-                <input type="text" value={newVnVendor.tel} onChange={e => setNewVnVendor({...newVnVendor, tel: e.target.value})} placeholder="Số điện thoại (연락처)" className="w-full px-4 py-2 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-indigo-500 font-bold"/>
-                <button onClick={handleSaveVnVendor} className="w-full py-3 bg-indigo-600 text-white rounded-xl font-black text-sm hover:bg-indigo-700 transition-all">수신처 저장</button>
+                <input type="text" value={newVnVendor.name} onChange={e => setNewVnVendor({...newVnVendor, name: e.target.value})} placeholder={isEn ? 'Recipient Company Name' : '수신처 상호명'} className="w-full px-4 py-2 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-indigo-500 font-bold"/>
+                <input type="text" value={newVnVendor.address} onChange={e => setNewVnVendor({...newVnVendor, address: e.target.value})} placeholder={isEn ? 'Recipient Address' : '수신처 주소'} className="w-full px-4 py-2 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-indigo-500 font-bold"/>
+                <input type="text" value={newVnVendor.taxId} onChange={e => setNewVnVendor({...newVnVendor, taxId: e.target.value})} placeholder={isEn ? 'Tax ID (Mã số thuế)' : 'Mã số thuế (사업자번호)'} className="w-full px-4 py-2 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-indigo-500 font-bold"/>
+                <input type="text" value={newVnVendor.tel} onChange={e => setNewVnVendor({...newVnVendor, tel: e.target.value})} placeholder={isEn ? 'Phone Number (Số điện thoại)' : 'Số điện thoại (연락처)'} className="w-full px-4 py-2 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-indigo-500 font-bold"/>
+                <button onClick={handleSaveVnVendor} className="w-full py-3 bg-indigo-600 text-white rounded-xl font-black text-sm hover:bg-indigo-700 transition-all">{isEn ? 'Save Recipient' : '수신처 저장'}</button>
               </div>
               <div className="flex-1 overflow-y-auto space-y-2 custom-scrollbar pr-2">
                 {vnVendors.length === 0 ? (
-                  <div className="py-12 text-center text-slate-400 italic font-bold">등록된 수신처가 없습니다.</div>
+                  <div className="py-12 text-center text-slate-400 italic font-bold">{isEn ? 'No registered recipients.' : '등록된 수신처가 없습니다.'}</div>
                 ) : (
                   vnVendors.map(v => (
                     <div key={v.name} className="flex justify-between items-center p-4 bg-white border border-slate-100 rounded-2xl hover:bg-indigo-50 transition-colors group">
@@ -1882,14 +1904,14 @@ const VietnamOrderView: React.FC<VietnamOrderViewProps> = ({ sub, currentUser, s
                         </div>
                       </div>
                       <div className="flex gap-2 shrink-0">
-                        <button onClick={() => setNewVnVendor(v)} className="text-xs font-bold text-indigo-600 hover:underline">편집</button>
+                        <button onClick={() => setNewVnVendor(v)} className="text-xs font-bold text-indigo-600 hover:underline">{isEn ? 'Edit' : '편집'}</button>
                         <button onClick={() => { 
                           const filtered = vnVendors.filter(vendor => vendor.name !== v.name);
                           setVnVendors(filtered); 
                           localStorage.setItem('ajin_vn_vendors', JSON.stringify(filtered)); 
                           deleteRecipient(`vn-vendor-${v.name}`);
                           
-                        }} className="text-xs font-bold text-red-500 hover:underline">삭제</button>
+                        }} className="text-xs font-bold text-red-500 hover:underline">{isEn ? 'Delete' : '삭제'}</button>
                       </div>
                     </div>
                   ))
@@ -1903,23 +1925,23 @@ const VietnamOrderView: React.FC<VietnamOrderViewProps> = ({ sub, currentUser, s
           <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[150] flex items-center justify-center p-4 no-print">
             <div className="bg-white rounded-[2.5rem] p-8 w-full max-w-2xl shadow-2xl animate-in fade-in zoom-in duration-300 flex flex-col max-h-[85vh]">
               <div className="flex justify-between items-center mb-6">
-                <h3 className="text-2xl font-black text-black">베트남 은행 수신처(Thụ hưởng) 관리</h3>
+                <h3 className="text-2xl font-black text-black">{isEn ? 'Manage VN Bank Beneficiary (Thụ hưởng)' : '베트남 은행 수신처(Thụ hưởng) 관리'}</h3>
                 <button onClick={() => setIsVnBankVendorManagerOpen(false)} className="p-2 text-slate-400 hover:text-black">
                   <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
               </div>
               <div className="space-y-3 mb-6 p-6 bg-slate-50 rounded-3xl border border-slate-200">
-                <input type="text" value={newVnBankVendor.beneficiary} onChange={e => setNewVnBankVendor({...newVnBankVendor, beneficiary: e.target.value})} placeholder="수익자 성명/업체명" className="w-full px-4 py-2 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-indigo-500 font-bold"/>
-                <input type="text" value={newVnBankVendor.accountNo} onChange={e => setNewVnBankVendor({...newVnBankVendor, accountNo: e.target.value})} placeholder="은행 계좌번호" className="w-full px-4 py-2 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-indigo-500 font-bold"/>
+                <input type="text" value={newVnBankVendor.beneficiary} onChange={e => setNewVnBankVendor({...newVnBankVendor, beneficiary: e.target.value})} placeholder={isEn ? 'Beneficiary Name / Company' : '수익자 성명/업체명'} className="w-full px-4 py-2 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-indigo-500 font-bold"/>
+                <input type="text" value={newVnBankVendor.accountNo} onChange={e => setNewVnBankVendor({...newVnBankVendor, accountNo: e.target.value})} placeholder={isEn ? 'Bank Account Number' : '은행 계좌번호'} className="w-full px-4 py-2 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-indigo-500 font-bold"/>
                 <div className="grid grid-cols-2 gap-3">
-                  <input type="text" value={newVnBankVendor.bank} onChange={e => setNewVnBankVendor({...newVnBankVendor, bank: e.target.value})} placeholder="은행명 (예: VCB)" className="px-4 py-2 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-indigo-500 font-bold"/>
-                  <input type="text" value={newVnBankVendor.bankAddr} onChange={e => setNewVnBankVendor({...newVnBankVendor, bankAddr: e.target.value})} placeholder="지점명 또는 주소" className="px-4 py-2 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-indigo-500 font-bold"/>
+                  <input type="text" value={newVnBankVendor.bank} onChange={e => setNewVnBankVendor({...newVnBankVendor, bank: e.target.value})} placeholder={isEn ? 'Bank Name (e.g. VCB)' : '은행명 (예: VCB)'} className="px-4 py-2 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-indigo-500 font-bold"/>
+                  <input type="text" value={newVnBankVendor.bankAddr} onChange={e => setNewVnBankVendor({...newVnBankVendor, bankAddr: e.target.value})} placeholder={isEn ? 'Branch or Address' : '지점명 또는 주소'} className="px-4 py-2 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-indigo-500 font-bold"/>
                 </div>
-                <button onClick={handleSaveVnBankVendor} className="w-full py-3 bg-indigo-600 text-white rounded-xl font-black text-sm hover:bg-indigo-700 transition-all">은행 수신처 저장</button>
+                <button onClick={handleSaveVnBankVendor} className="w-full py-3 bg-indigo-600 text-white rounded-xl font-black text-sm hover:bg-indigo-700 transition-all">{isEn ? 'Save Bank Info' : '은행 수신처 저장'}</button>
               </div>
               <div className="flex-1 overflow-y-auto space-y-2 custom-scrollbar pr-2">
                 {vnBankVendors.length === 0 ? (
-                  <div className="py-12 text-center text-slate-400 italic font-bold">등록된 은행 수신처가 없습니다.</div>
+                  <div className="py-12 text-center text-slate-400 italic font-bold">{isEn ? 'No registered bank recipients.' : '등록된 은행 수신처가 없습니다.'}</div>
                 ) : (
                   vnBankVendors.map(v => (
                     <div key={v.beneficiary} className="flex justify-between items-center p-4 bg-white border border-slate-100 rounded-2xl hover:bg-indigo-50 transition-colors group">
@@ -1929,14 +1951,14 @@ const VietnamOrderView: React.FC<VietnamOrderViewProps> = ({ sub, currentUser, s
                         <p className="text-[10px] text-slate-400 truncate">{v.bankAddr}</p>
                       </div>
                       <div className="flex gap-2 shrink-0">
-                        <button onClick={() => setNewVnBankVendor(v)} className="text-xs font-bold text-indigo-600 hover:underline">편집</button>
+                        <button onClick={() => setNewVnBankVendor(v)} className="text-xs font-bold text-indigo-600 hover:underline">{isEn ? 'Edit' : '편집'}</button>
                         <button onClick={() => { 
                           const filtered = vnBankVendors.filter(vendor => vendor.beneficiary !== v.beneficiary);
                           setVnBankVendors(filtered); 
                           localStorage.setItem('ajin_vn_bank_vendors', JSON.stringify(filtered)); 
                           deleteRecipient(`vn-bank-${v.beneficiary}`);
                           
-                        }} className="text-xs font-bold text-red-500 hover:underline">삭제</button>
+                        }} className="text-xs font-bold text-red-500 hover:underline">{isEn ? 'Delete' : '삭제'}</button>
                       </div>
                     </div>
                   ))
@@ -1957,18 +1979,18 @@ const VietnamOrderView: React.FC<VietnamOrderViewProps> = ({ sub, currentUser, s
             >
               Cell Tools
             </span>
-            <button onClick={handleMerge} className="px-3 py-1.5 bg-blue-600 text-white rounded-lg text-xs font-bold shadow-sm transition-all whitespace-nowrap">셀 병합</button>
-            <button onClick={handleUnmerge} className="px-3 py-1.5 bg-slate-100 text-slate-600 rounded-lg text-xs font-bold shadow-sm transition-all whitespace-nowrap">병합 해제</button>
+            <button onClick={handleMerge} className="px-3 py-1.5 bg-blue-600 text-white rounded-lg text-xs font-bold shadow-sm transition-all whitespace-nowrap">{isEn ? 'Merge' : '셀 병합'}</button>
+            <button onClick={handleUnmerge} className="px-3 py-1.5 bg-slate-100 text-slate-600 rounded-lg text-xs font-bold shadow-sm transition-all whitespace-nowrap">{isEn ? 'Unmerge' : '병합 해제'}</button>
             <div className="flex bg-slate-100 p-1 rounded-lg">
                 <button onClick={() => handleApplyAlign('left')} className="p-1.5 hover:bg-white rounded transition-all"><svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor"><path d="M3 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 5a1 1 0 011-1h6a1 1 0 110 2H4a1 1 0 01-1-1zm0 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z"/></svg></button>
                 <button onClick={() => handleApplyAlign('center')} className="p-1.5 hover:bg-white rounded transition-all"><svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor"><path d="M3 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3 5a1 1 0 011-1h6a1 1 0 110 2H7a1 1 0 01-1-1zm-3 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z"/></svg></button>
             </div>
             <div className="flex bg-slate-100 p-1 rounded-lg gap-1">
-                <select value={activeBorderStyle} onChange={(e) => setActiveBorderStyle(e.target.value)} className="text-[10px] font-bold border rounded px-1"><option value="solid">실선</option><option value="dotted">점선</option><option value="none">없음</option></select>
-                <button onClick={() => handleBorderApply('outer', activeBorderStyle)} className="px-2 py-1 bg-white border rounded text-[10px] font-bold">외측</button>
-                <button onClick={() => handleBorderApply('inner', activeBorderStyle)} className="px-2 py-1 bg-white border rounded text-[10px] font-bold">내측</button>
+                <select value={activeBorderStyle} onChange={(e) => setActiveBorderStyle(e.target.value)} className="text-[10px] font-bold border rounded px-1"><option value="solid">{isEn ? 'Solid' : '실선'}</option><option value="dotted">{isEn ? 'Dotted' : '점선'}</option><option value="none">{isEn ? 'None' : '없음'}</option></select>
+                <button onClick={() => handleBorderApply('outer', activeBorderStyle)} className="px-2 py-1 bg-white border rounded text-[10px] font-bold">{isEn ? 'Outer' : '외측'}</button>
+                <button onClick={() => handleBorderApply('inner', activeBorderStyle)} className="px-2 py-1 bg-white border rounded text-[10px] font-bold">{isEn ? 'Inner' : '내측'}</button>
             </div>
-            <button onClick={handleClearText} className="px-3 py-1.5 bg-red-50 text-red-600 rounded-lg text-xs font-bold hover:bg-red-600 hover:text-white transition-all">글자 삭제</button>
+            <button onClick={handleClearText} className="px-3 py-1.5 bg-red-50 text-red-600 rounded-lg text-xs font-bold hover:bg-red-600 hover:text-white transition-all">{isEn ? 'Clear' : '글자 삭제'}</button>
             <button onClick={() => setSelection(null)} className="p-1 text-slate-400 hover:text-black ml-2"><svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M6 18L18 6M6 6l12 12"/></svg></button>
           </div>
         )}
@@ -1995,25 +2017,25 @@ const VietnamOrderView: React.FC<VietnamOrderViewProps> = ({ sub, currentUser, s
     <div className="space-y-6 text-left pb-12">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
             <div>
-                <h2 className="text-3xl font-black text-slate-900">{sub}</h2>
+                <h2 className="text-3xl font-black text-slate-900">{getSubLabel(sub)}</h2>
                 <div className="flex items-center gap-4 mt-2">
-                    <p className="text-slate-500 text-sm">총 {filtered.length}건</p>
+                    <p className="text-slate-500 text-sm">{isEn ? `Total ${filtered.length}` : `총 ${filtered.length}건`}</p>
                     <div className="h-4 w-[1px] bg-slate-300"></div>
                     <div className="flex bg-slate-200 p-1 rounded-lg no-print">
-                        <button onClick={() => setViewMode('ICON')} className={`px-3 py-1 rounded-md text-[10px] font-bold transition-all ${viewMode === 'ICON' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>아이콘</button>
-                        <button onClick={() => setViewMode('LIST')} className={`px-3 py-1 rounded-md text-[10px] font-bold transition-all ${viewMode === 'LIST' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>리스트</button>
+                        <button onClick={() => setViewMode('ICON')} className={`px-3 py-1 rounded-md text-[10px] font-bold transition-all ${viewMode === 'ICON' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>{isEn ? 'Grid' : '아이콘'}</button>
+                        <button onClick={() => setViewMode('LIST')} className={`px-3 py-1 rounded-md text-[10px] font-bold transition-all ${viewMode === 'LIST' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>{isEn ? 'List' : '리스트'}</button>
                     </div>
                 </div>
             </div>
             <div className="relative w-full md:max-w-sm">
-                <input type="text" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} placeholder="제목 또는 수신처 검색..." className="w-full px-4 py-2.5 rounded-2xl border focus:ring-2 focus:ring-indigo-500 outline-none text-sm font-medium bg-white shadow-sm"/>
+                <input type="text" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} placeholder={isEn ? 'Search title or recipient...' : '제목 또는 수신처 검색...'} className="w-full px-4 py-2.5 rounded-2xl border focus:ring-2 focus:ring-indigo-500 outline-none text-sm font-medium bg-white shadow-sm"/>
                 <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 absolute right-4 top-1/2 -translate-y-1/2 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
             </div>
         </div>
 
         {viewMode === 'ICON' ? (
             <div className="grid grid-cols-2 landscape:grid-cols-6 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 xl:grid-cols-10 gap-6">
-                {paginatedItems.length === 0 ? (<div className="col-span-full py-24 text-center text-slate-400 bg-white rounded-3xl border-4 border-dashed border-slate-100 text-lg font-medium italic">데이터가 없습니다.</div>) : (
+                {paginatedItems.length === 0 ? (<div className="col-span-full py-24 text-center text-slate-400 bg-white rounded-3xl border-4 border-dashed border-slate-100 text-lg font-medium italic">{isEn ? 'No data.' : '데이터가 없습니다.'}</div>) : (
                     paginatedItems.map(item => (
                         <div key={item.id} className="relative group">
                             <button onClick={() => {
@@ -2037,21 +2059,21 @@ const VietnamOrderView: React.FC<VietnamOrderViewProps> = ({ sub, currentUser, s
                                 <p className="text-[10px] text-slate-400 font-bold uppercase">{item.date}</p>
                                 
                                 <div className="flex gap-2 mt-4">
-                                    <div className={`w-4 h-4 rounded-full ${item.stamps.writer ? 'bg-indigo-500' : 'bg-slate-200'}`} title="작성"></div>
-                                    <div className={`w-4 h-4 rounded-full ${item.stamps.head ? 'bg-indigo-500' : 'bg-slate-200'}`} title="법인장"></div>
-                                    <div className={`w-4 h-4 rounded-full ${item.stamps.final ? 'bg-emerald-500' : 'bg-slate-200'}`} title="확인"></div>
+                                    <div className={`w-4 h-4 rounded-full ${item.stamps.writer ? 'bg-indigo-500' : 'bg-slate-200'}`} title={isEn ? 'Author' : '작성'}></div>
+                                    <div className={`w-4 h-4 rounded-full ${item.stamps.head ? 'bg-indigo-500' : 'bg-slate-200'}`} title={isEn ? 'VN Head' : '법인장'}></div>
+                                    <div className={`w-4 h-4 rounded-full ${item.stamps.final ? 'bg-emerald-500' : 'bg-slate-200'}`} title={isEn ? 'Confirmed' : '확인'}></div>
                                 </div>
 
                                 {(item.status === VietnamSubCategory.REJECTED || item.rejectReason) && (
                                     <div className="mt-4 p-2 bg-red-50 border border-red-100 rounded-xl text-left w-full">
-                                        <p className="text-[8px] font-black text-red-600 uppercase mb-0.5">반송사유</p>
-                                        <p className="text-[10px] text-red-700 leading-tight line-clamp-2">{item.rejectReason || "사유 없음"}</p>
+                                        <p className="text-[8px] font-black text-red-600 uppercase mb-0.5">{isEn ? 'Reject Reason' : '반송사유'}</p>
+                                        <p className="text-[10px] text-red-700 leading-tight line-clamp-2">{item.rejectReason || (isEn ? 'No reason' : '사유 없음')}</p>
                                     </div>
                                 )}
                                 
                                 {item.status === VietnamSubCategory.TEMPORARY && (
                                     <div className="mt-4 px-3 py-1 bg-amber-100 text-amber-700 rounded-full text-[9px] font-black uppercase tracking-widest">
-                                        임시 저장 중
+                                        {isEn ? 'Draft' : '임시 저장 중'}
                                     </div>
                                 )}
                             </button>
@@ -2076,16 +2098,16 @@ const VietnamOrderView: React.FC<VietnamOrderViewProps> = ({ sub, currentUser, s
                 <table className="w-full text-left min-w-[800px]">
                     <thead>
                         <tr className="bg-slate-50 border-b border-slate-200 text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-                            <th className="px-6 py-4">작성일</th>
-                            <th className="px-6 py-4">수신처</th>
-                            <th className="px-6 py-4">유형</th>
-                            <th className="px-6 py-4 text-center">결재상태</th>
-                            <th className="px-6 py-4 text-right">관리</th>
+                            <th className="px-6 py-4">{isEn ? 'Date' : '작성일'}</th>
+                            <th className="px-6 py-4">{isEn ? 'Recipient' : '수신처'}</th>
+                            <th className="px-6 py-4">{isEn ? 'Type' : '유형'}</th>
+                            <th className="px-6 py-4 text-center">{isEn ? 'Status' : '결재상태'}</th>
+                            <th className="px-6 py-4 text-right">{isEn ? 'Manage' : '관리'}</th>
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                         {paginatedItems.length === 0 ? (
-                            <tr><td colSpan={5} className="px-6 py-12 text-center text-slate-400 italic font-medium">데이터가 없습니다.</td></tr>
+                            <tr><td colSpan={5} className="px-6 py-12 text-center text-slate-400 italic font-medium">{isEn ? 'No data.' : '데이터가 없습니다.'}</td></tr>
                         ) : (
                             paginatedItems.map(item => (
                                 <tr key={item.id} className="hover:bg-slate-50 transition-colors cursor-pointer group" onClick={() => {
@@ -2104,13 +2126,13 @@ const VietnamOrderView: React.FC<VietnamOrderViewProps> = ({ sub, currentUser, s
                                     </td>
                                     <td className="px-6 py-4 text-center">
                                         <span className={`px-2.5 py-1 rounded-full text-[9px] font-black tracking-tighter uppercase ${item.status === VietnamSubCategory.REJECTED ? 'bg-red-100 text-red-600' : item.status.includes('임시') ? 'bg-amber-100 text-amber-700' : (item.status.includes('완료') ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-100 text-blue-700')}`}>
-                                            {item.status}
+                                            {getSubLabel(item.status)}
                                         </span>
                                     </td>
                                     <td className="px-6 py-4 text-right">
                                         <div className="flex justify-end items-center gap-3">
                                             <span className="text-[10px] font-bold text-indigo-600 opacity-0 group-hover:opacity-100 transition-opacity">
-                                                {(sub === VietnamSubCategory.REJECTED || sub === VietnamSubCategory.TEMPORARY) ? '편집하기 →' : '보기 →'}
+                                                {(sub === VietnamSubCategory.REJECTED || sub === VietnamSubCategory.TEMPORARY) ? (isEn ? 'Edit →' : '편집하기 →') : (isEn ? 'View →' : '보기 →')}
                                             </span>
                                             {(isMaster || (item.status === VietnamSubCategory.TEMPORARY && (
                                                 (item.authorId || '').toUpperCase() === (currentUser.initials || '').toUpperCase() ||
@@ -2157,15 +2179,15 @@ const VietnamOrderView: React.FC<VietnamOrderViewProps> = ({ sub, currentUser, s
                         <button onClick={() => setActiveItem(null)} className="px-6 py-2 bg-white rounded-xl font-bold shadow-lg">← CLOSE</button>
                         <div className="flex gap-2">
                             {activeItem.status === VietnamSubCategory.PENDING && (
-                                <button onClick={() => { setRejectingItem(activeItem); setRejectReasonText(''); }} className="px-6 py-2 bg-red-100 text-red-600 rounded-xl font-bold shadow-lg hover:bg-red-600 hover:text-white transition-all">반송</button>
+                                <button onClick={() => { setRejectingItem(activeItem); setRejectReasonText(''); }} className="px-6 py-2 bg-red-100 text-red-600 rounded-xl font-bold shadow-lg hover:bg-red-600 hover:text-white transition-all">{isEn ? 'Reject' : '반송'}</button>
                             )}
                             {activeItem.status === VietnamSubCategory.REJECTED && (
-                                <button onClick={() => handleEditItem(activeItem)} className="px-6 py-2 bg-amber-500 text-white rounded-xl font-bold shadow-lg">수정하여 재제출</button>
+                                <button onClick={() => handleEditItem(activeItem)} className="px-6 py-2 bg-amber-500 text-white rounded-xl font-bold shadow-lg">{isEn ? 'Edit & Resubmit' : '수정하여 재제출'}</button>
                             )}
                             {activeItem.status === VietnamSubCategory.COMPLETED_ROOT && (
-                                <button onClick={() => handleFinalVerify(activeItem)} className="px-8 py-2 bg-emerald-600 text-white rounded-xl font-black shadow-lg animate-pulse">확 인</button>
+                                <button onClick={() => handleFinalVerify(activeItem)} className="px-8 py-2 bg-emerald-600 text-white rounded-xl font-black shadow-lg animate-pulse">{isEn ? 'Confirm' : '확 인'}</button>
                             )}
-                            <button onClick={handlePrint} className="px-6 py-2 bg-blue-600 text-white rounded-xl font-bold shadow-lg">PDF 저장 / 인쇄</button>
+                            <button onClick={handlePrint} className="px-6 py-2 bg-blue-600 text-white rounded-xl font-bold shadow-lg">{isEn ? 'PDF Save / Print' : 'PDF 저장 / 인쇄'}</button>
                         </div>
                     </div>
                     <div className="py-4">
@@ -2178,16 +2200,16 @@ const VietnamOrderView: React.FC<VietnamOrderViewProps> = ({ sub, currentUser, s
         {rejectingItem && (
             <div className="fixed inset-0 bg-black/70 backdrop-blur-md z-[300] flex items-center justify-center p-4">
                 <div className="bg-white rounded-[2rem] p-8 max-w-md w-full shadow-2xl animate-in zoom-in duration-300">
-                    <h3 className="text-2xl font-black text-black mb-4">반송 사유 입력</h3>
+                    <h3 className="text-2xl font-black text-black mb-4">{isEn ? 'Enter Rejection Reason' : '반송 사유 입력'}</h3>
                     <textarea 
                         value={rejectReasonText} 
                         onChange={(e) => setRejectReasonText(e.target.value)} 
-                        placeholder="상세한 반송 사유를 입력하십시오..." 
+                        placeholder={isEn ? 'Please enter detailed rejection reason...' : '상세한 반송 사유를 입력하십시오...'} 
                         className="w-full h-40 p-4 bg-slate-50 border border-slate-200 rounded-2xl outline-none focus:ring-2 focus:ring-red-500 font-bold mb-8"
                     />
                     <div className="flex gap-4">
-                        <button onClick={() => setRejectingItem(null)} className="flex-1 py-4 bg-slate-100 text-slate-600 rounded-xl font-black transition-all">취소</button>
-                        <button onClick={handleRejectAction} className="flex-1 py-4 bg-red-600 text-white rounded-xl font-black transition-all shadow-lg hover:bg-red-700">반송 처리</button>
+                        <button onClick={() => setRejectingItem(null)} className="flex-1 py-4 bg-slate-100 text-slate-600 rounded-xl font-black transition-all">{isEn ? 'Cancel' : '취소'}</button>
+                        <button onClick={handleRejectAction} className="flex-1 py-4 bg-red-600 text-white rounded-xl font-black transition-all shadow-lg hover:bg-red-700">{isEn ? 'Confirm Rejection' : '반송 처리'}</button>
                     </div>
                 </div>
             </div>
@@ -2196,11 +2218,11 @@ const VietnamOrderView: React.FC<VietnamOrderViewProps> = ({ sub, currentUser, s
         {deletingId && (
             <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[500] flex items-center justify-center p-4">
                 <div className="bg-white rounded-3xl p-6 md:p-8 max-w-sm w-full shadow-2xl animate-in zoom-in duration-300">
-                    <h3 className="text-lg md:text-xl font-black text-slate-900 mb-4 text-center">문서 영구 삭제</h3>
-                    <p className="text-slate-600 mb-8 leading-relaxed text-center text-sm font-medium">삭제된 데이터는 복구할 수 없습니다.<br/>정말 삭제하시겠습니까?</p>
+                    <h3 className="text-lg md:text-xl font-black text-slate-900 mb-4 text-center">{isEn ? 'Permanently Delete Document' : '문서 영구 삭제'}</h3>
+                    <p className="text-slate-600 mb-8 leading-relaxed text-center text-sm font-medium">{isEn ? (<>Deleted data cannot be recovered.<br/>Are you sure you want to delete?</>) : (<>삭제된 데이터는 복구할 수 없습니다.<br/>정말 삭제하시겠습니까?</>)}</p>
                     <div className="flex gap-4">
-                        <button onClick={() => setDeletingId(null)} className="flex-1 py-3 bg-slate-100 text-slate-600 rounded-xl font-bold hover:bg-slate-200 transition-all">취소</button>
-                        <button onClick={() => handleDeleteDocument(deletingId)} className="flex-1 py-3 bg-red-600 text-white rounded-xl font-bold hover:bg-red-700 transition-all shadow-lg shadow-red-100">삭제</button>
+                        <button onClick={() => setDeletingId(null)} className="flex-1 py-3 bg-slate-100 text-slate-600 rounded-xl font-bold hover:bg-slate-200 transition-all">{isEn ? 'Cancel' : '취소'}</button>
+                        <button onClick={() => handleDeleteDocument(deletingId)} className="flex-1 py-3 bg-red-600 text-white rounded-xl font-bold hover:bg-red-700 transition-all shadow-lg shadow-red-100">{isEn ? 'Delete' : '삭제'}</button>
                     </div>
                 </div>
             </div>

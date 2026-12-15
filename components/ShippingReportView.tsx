@@ -67,6 +67,7 @@ interface ShippingReportViewProps {
 }
 
 const ShippingReportView: React.FC<ShippingReportViewProps> = ({ sub, editId, currentUser, setView, dataVersion }) => {
+  const isEn = !!currentUser.englishMode;
   const [items, setItems] = useState<ShippingReportItem[]>([]);
   const [activeItem, setActiveItem] = useState<ShippingReportItem | null>(null);
   const [originalSnapshot, setOriginalSnapshot] = useState<ShippingReportItem | null>(null);
@@ -403,7 +404,7 @@ const ShippingReportView: React.FC<ShippingReportViewProps> = ({ sub, editId, cu
   // Regular Save (New / Draft / Complete Initial)
   const handleSave = async (status: ShippingReportSubCategory) => {
     if (!formData.model) {
-      alert('Model명을 입력해주세요.');
+      alert(isEn ? 'Please enter Model name.' : 'Model명을 입력해주세요.');
       return;
     }
 
@@ -442,20 +443,20 @@ const ShippingReportView: React.FC<ShippingReportViewProps> = ({ sub, editId, cu
       // Save to Supabase (Requirement 6)
       await saveSingleDoc('na_invoice_image', itemToSave);
       
-      alert(status === ShippingReportSubCategory.COMPLETED ? '작성완료 되었습니다.' : '임시저장 되었습니다.');
+      alert(status === ShippingReportSubCategory.COMPLETED ? (isEn ? 'Completed.' : '작성완료 되었습니다.') : (isEn ? 'Saved as draft.' : '임시저장 되었습니다.'));
       setActiveItem(null);
       setView({ type: 'SHIPPING_REPORT', sub: status });
       pushStateToCloud();
     } catch (e) {
       console.error(e);
-      alert('저장 중 오류가 발생했습니다.');
+      alert(isEn ? 'An error occurred while saving.' : '저장 중 오류가 발생했습니다.');
     }
   };
 
   // Update Completed Document (Tracking cells, modifiers, and revision sequence)
   const handleUpdateCompletedSave = async () => {
     if (!formData.model) {
-      alert('Model명을 입력해주세요.');
+      alert(isEn ? 'Please enter Model name.' : 'Model명을 입력해주세요.');
       return;
     }
 
@@ -549,10 +550,10 @@ const ShippingReportView: React.FC<ShippingReportViewProps> = ({ sub, editId, cu
       setActiveItem(itemToSave);
       setOriginalSnapshot(JSON.parse(JSON.stringify(itemToSave)));
       pushStateToCloud();
-      alert('수정사항이 성공적으로 저장되었습니다.');
+      alert(isEn ? 'Changes saved successfully.' : '수정사항이 성공적으로 저장되었습니다.');
     } catch (e) {
       console.error(e);
-      alert('저장 중 오류가 발생했습니다.');
+      alert(isEn ? 'An error occurred while saving.' : '저장 중 오류가 발생했습니다.');
     }
   };
 
@@ -563,7 +564,7 @@ const ShippingReportView: React.FC<ShippingReportViewProps> = ({ sub, editId, cu
       
       if (itemToDelete && normalizeSub(itemToDelete.status || '') === normalizeSub(ShippingReportSubCategory.COMPLETED)) {
         if (currentUser.initials.toUpperCase() !== 'MASTER') {
-          alert('완료된 문서는 마스터만 삭제할 수 있습니다.');
+          alert(isEn ? 'Only Master can delete completed documents.' : '완료된 문서는 마스터만 삭제할 수 있습니다.');
           return;
         }
       }
@@ -573,12 +574,12 @@ const ShippingReportView: React.FC<ShippingReportViewProps> = ({ sub, editId, cu
           (itemToDelete.authorId || '').toUpperCase() === (currentUser.id || '').toUpperCase() ||
           (itemToDelete.authorId || '').toUpperCase() === (currentUser.loginId || '').toUpperCase();
         if (currentUser.initials.toUpperCase() !== 'MASTER' && currentUser.loginId !== 'AJ5200' && !isAuthor) {
-          alert('임시저장 된 문서는 작성자만 삭제할 수 있습니다.');
+          alert(isEn ? 'Only the author can delete draft documents.' : '임시저장 된 문서는 작성자만 삭제할 수 있습니다.');
           return;
         }
       }
 
-      if (!confirm('정말 삭제하시겠습니까?')) return;
+      if (!confirm(isEn ? 'Are you sure you want to delete?' : '정말 삭제하시겠습니까?')) return;
       
       const updated = allItems.filter((i: any) => i.id !== id);
       localStorage.setItem('ajin_shipping_reports', JSON.stringify(updated));
@@ -801,7 +802,7 @@ const ShippingReportView: React.FC<ShippingReportViewProps> = ({ sub, editId, cu
         {mod && (
           <span
             className={`absolute top-0.5 right-0.5 text-[8px] font-black px-1 py-0.2 rounded border shadow-xs pointer-events-none no-print z-10 ${modColor?.badgeBg} ${modColor?.text} ${modColor?.border}`}
-            title={`수정: [${mod.initials}]`}
+            title={isEn ? `Modified: [${mod.initials}]` : `수정: [${mod.initials}]`}
           >
             {mod.initials}
           </span>
@@ -813,16 +814,16 @@ const ShippingReportView: React.FC<ShippingReportViewProps> = ({ sub, editId, cu
             <div className="flex items-center justify-between gap-3 border-b border-slate-700 pb-1 font-black">
               <span className="text-amber-300 flex items-center gap-1">
                 <span className={`w-2 h-2 rounded-full ${modColor?.dot}`}></span>
-                수정: [{mod.initials}]
+                {isEn ? `Modified: [${mod.initials}]` : `수정: [${mod.initials}]`}
               </span>
               <span className="text-[9px] text-slate-400">{mod.date}</span>
             </div>
             {mod.prevValue !== undefined && mod.prevValue !== '' ? (
               <div className="text-[9px] text-slate-300 mt-0.5">
-                이전값: <span className="text-rose-300 line-through max-w-[140px] inline-block truncate align-bottom">{mod.prevValue}</span>
+                {isEn ? 'Prev:' : '이전값:'} <span className="text-rose-300 line-through max-w-[140px] inline-block truncate align-bottom">{mod.prevValue}</span>
               </div>
             ) : (
-              <div className="text-[9px] text-emerald-300 mt-0.5">신규 입력/수정</div>
+              <div className="text-[9px] text-emerald-300 mt-0.5">{isEn ? 'New / Edited' : '신규 입력/수정'}</div>
             )}
             <div className="w-2 h-2 bg-slate-900 border-r border-b border-slate-700 rotate-45 absolute left-1/2 -bottom-1 -translate-x-1/2"></div>
           </div>
@@ -866,10 +867,10 @@ const ShippingReportView: React.FC<ShippingReportViewProps> = ({ sub, editId, cu
             </button>
             <div>
               <h2 className="text-xl font-black text-slate-800 flex items-center gap-2">
-                {isCompleted ? '출하보고서 조회 / 수정' : '출하보고서 작성'}
+                {isCompleted ? (isEn ? 'View / Edit Shipping Report' : '출하보고서 조회 / 수정') : (isEn ? 'Create Shipping Report' : '출하보고서 작성')}
                 {isCompleted && (
                   <span className="text-xs bg-emerald-100 text-emerald-800 border border-emerald-300 px-2 py-0.5 rounded-full font-bold">
-                    완료 문서
+                    {isEn ? 'Completed' : '완료 문서'}
                   </span>
                 )}
               </h2>
@@ -881,30 +882,30 @@ const ShippingReportView: React.FC<ShippingReportViewProps> = ({ sub, editId, cu
               disabled={history.length === 0} 
               className="px-4 py-2 bg-white border border-slate-200 text-slate-600 rounded-xl font-bold text-sm hover:bg-slate-100 disabled:opacity-50 transition-all"
             >
-              되돌리기
+              {isEn ? 'Undo' : '되돌리기'}
             </button>
 
             {!isCompleted ? (
               <>
                 <button onClick={() => handleSave(ShippingReportSubCategory.TEMPORARY)} className="px-4 py-2 bg-amber-500 text-white rounded-xl font-bold text-sm hover:bg-amber-600 shadow-lg shadow-amber-500/20 transition-all">
-                  임시저장
+                  {isEn ? 'Save Draft' : '임시저장'}
                 </button>
                 <button onClick={() => handleSave(ShippingReportSubCategory.COMPLETED)} className="px-4 py-2 bg-blue-600 text-white rounded-xl font-bold text-sm hover:bg-blue-700 shadow-lg shadow-blue-500/20 transition-all">
-                  작성완료
+                  {isEn ? 'Complete' : '작성완료'}
                 </button>
               </>
             ) : (
               <button 
                 onClick={handleUpdateCompletedSave} 
                 className="px-5 py-2 bg-emerald-600 text-white rounded-xl font-bold text-sm hover:bg-emerald-700 shadow-lg shadow-emerald-600/20 flex items-center gap-2 transition-all active:scale-95"
-                title="수정한 셀들을 이니셜 및 수정일시와 함께 저장합니다"
+                title={isEn ? 'Save modified cells with your initials and timestamp' : '수정한 셀들을 이니셜 및 수정일시와 함께 저장합니다'}
               >
-                <Save className="w-4 h-4" /> 수정저장
+                <Save className="w-4 h-4" /> {isEn ? 'Save Changes' : '수정저장'}
               </button>
             )}
 
             <button onClick={handlePrint} className="px-4 py-2 bg-slate-900 text-white rounded-xl font-bold text-sm hover:bg-black flex items-center gap-2 transition-all shadow-lg shadow-slate-900/10">
-              <Printer className="w-4 h-4" /> PDF/인쇄
+              <Printer className="w-4 h-4" /> {isEn ? 'PDF / Print' : 'PDF/인쇄'}
             </button>
           </div>
         </div>
@@ -916,14 +917,14 @@ const ShippingReportView: React.FC<ShippingReportViewProps> = ({ sub, editId, cu
           <div className="mb-4 bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-wrap items-center gap-2 no-print">
             <div className="text-xs font-black text-slate-500 flex items-center gap-1.5 mr-1">
               <Clock className="w-4 h-4 text-slate-400" />
-              <span>작성/수정 이력:</span>
+              <span>{isEn ? 'Author / Revision History:' : '작성/수정 이력:'}</span>
             </div>
             
             {/* Initial Author Chip */}
             <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-200/80 border border-slate-300 text-slate-700 text-xs font-bold">
-              <span className="text-[10px] bg-white text-slate-600 px-1.5 py-0.5 rounded font-black">최초작성</span>
+              <span className="text-[10px] bg-white text-slate-600 px-1.5 py-0.5 rounded font-black">{isEn ? 'Original' : '최초작성'}</span>
               <span>{formData.authorId}</span>
-              <span className="text-[10px] text-slate-500 font-normal">({new Date(formData.createdAt).toLocaleDateString('ko-KR')})</span>
+              <span className="text-[10px] text-slate-500 font-normal">({new Date(formData.createdAt).toLocaleDateString(isEn ? 'en-US' : 'ko-KR')})</span>
             </div>
 
             {/* Revision History Sequence (Last item is the final modifier) */}
@@ -935,13 +936,13 @@ const ShippingReportView: React.FC<ShippingReportViewProps> = ({ sub, editId, cu
                   <span className="text-slate-400 font-bold text-xs">➔</span>
                   <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border ${color.bg} ${color.border} ${color.text} text-xs font-bold shadow-xs ${isFinal ? 'ring-2 ring-emerald-500/50' : ''}`}>
                     <span className={`text-[10px] ${color.badgeBg} ${color.text} px-1.5 py-0.5 rounded font-black`}>
-                      {isFinal ? '최종수정' : `${idx + 1}차수정`}
+                      {isFinal ? (isEn ? 'Latest Rev' : '최종수정') : (isEn ? `Rev #${idx + 1}` : `${idx + 1}차수정`)}
                     </span>
                     <span>{rev.initials}</span>
                     <span className="text-[10px] opacity-75 font-normal">({rev.date})</span>
                     {rev.changeCount && rev.changeCount > 0 && (
                       <span className="text-[9px] bg-white/80 px-1.5 py-0.2 rounded-full font-black ml-0.5 text-slate-600 border border-slate-200">
-                        {rev.changeCount}개 수정
+                        {isEn ? `${rev.changeCount} edited` : `${rev.changeCount}개 수정`}
                       </span>
                     )}
                   </div>
@@ -973,7 +974,7 @@ const ShippingReportView: React.FC<ShippingReportViewProps> = ({ sub, editId, cu
                   }}
                   onInput={(e) => autoResize(null, e.target as HTMLTextAreaElement)}
                   onFocus={(e) => autoResize(null, e.target)}
-                  placeholder="예: CPH-329R3"
+                  placeholder={isEn ? 'e.g. CPH-329R3' : '예: CPH-329R3'}
                 />
               </div>
             </div>
@@ -1004,8 +1005,8 @@ const ShippingReportView: React.FC<ShippingReportViewProps> = ({ sub, editId, cu
                   <tr key={row.id} className="border-b border-black">
                     <td className="border-r border-black relative group/row text-center">
                       <div className="flex flex-col items-center justify-center p-1 bg-slate-50 border border-slate-200 rounded absolute left-[-40px] top-0 no-print gap-1">
-                          <button onClick={() => addRowBelow(idx)} className="p-1 hover:bg-blue-100 text-blue-600 rounded" title="아래에 행 추가"><Plus className="w-3 h-3" /></button>
-                          <button onClick={() => deleteRow(idx)} className="p-1 hover:bg-red-100 text-red-600 rounded" title="행 삭제"><Trash2 className="w-3 h-3" /></button>
+                          <button onClick={() => addRowBelow(idx)} className="p-1 hover:bg-blue-100 text-blue-600 rounded" title={isEn ? 'Add Row Below' : '아래에 행 추가'}><Plus className="w-3 h-3" /></button>
+                          <button onClick={() => deleteRow(idx)} className="p-1 hover:bg-red-100 text-red-600 rounded" title={isEn ? 'Delete Row' : '행 삭제'}><Trash2 className="w-3 h-3" /></button>
                       </div>
                       {row.no}
                     </td>
@@ -1024,7 +1025,7 @@ const ShippingReportView: React.FC<ShippingReportViewProps> = ({ sub, editId, cu
                       {imgMod && (
                         <span
                           className={`absolute top-0.5 right-0.5 text-[8px] font-black px-1 py-0.2 rounded border shadow-xs pointer-events-none no-print z-10 ${imgColor?.badgeBg} ${imgColor?.text} ${imgColor?.border}`}
-                          title={`수정: [${imgMod.initials}]`}
+                          title={isEn ? `Modified: [${imgMod.initials}]` : `수정: [${imgMod.initials}]`}
                         >
                           {imgMod.initials}
                         </span>
@@ -1039,7 +1040,7 @@ const ShippingReportView: React.FC<ShippingReportViewProps> = ({ sub, editId, cu
                       ) : (
                           <div className="flex flex-col items-center justify-center h-20 text-slate-300 border-2 border-dashed border-slate-100 rounded-lg no-print">
                               <ImageIcon className="w-6 h-6 mb-1" />
-                              <span className="text-[9px]">Ctrl+V 이미지 붙여넣기</span>
+                              <span className="text-[9px]">{isEn ? 'Ctrl+V Paste Image' : 'Ctrl+V 이미지 붙여넣기'}</span>
                           </div>
                       )}
                     </td>
@@ -1082,7 +1083,7 @@ const ShippingReportView: React.FC<ShippingReportViewProps> = ({ sub, editId, cu
             onClick={handleCreateNew}
             className="px-8 py-3 bg-slate-900 text-white rounded-2xl font-black text-sm hover:bg-blue-600 transition-all flex items-center gap-2 shadow-lg shadow-slate-900/10"
           >
-            <Plus className="w-5 h-5" /> 새 보고서 작성
+            <Plus className="w-5 h-5" /> {isEn ? 'Create New Report' : '새 보고서 작성'}
           </button>
         )}
       </div>
@@ -1093,7 +1094,7 @@ const ShippingReportView: React.FC<ShippingReportViewProps> = ({ sub, editId, cu
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
             <input 
               type="text"
-              placeholder="제목, 작성자, 수정자 검색..."
+              placeholder={isEn ? 'Search title, author, modifier...' : '제목, 작성자, 수정자 검색...'}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full pl-12 pr-6 py-4 bg-slate-50 border border-slate-200 rounded-2xl focus:ring-2 focus:ring-blue-500 focus:outline-none font-bold"
@@ -1104,13 +1105,13 @@ const ShippingReportView: React.FC<ShippingReportViewProps> = ({ sub, editId, cu
               onClick={() => setViewMode('grid')}
               className={`px-4 py-2 rounded-xl font-bold text-xs transition-all ${viewMode === 'grid' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500'}`}
             >
-              아이콘
+              {isEn ? 'Grid' : '아이콘'}
             </button>
             <button 
               onClick={() => setViewMode('list')}
               className={`px-4 py-2 rounded-xl font-bold text-xs transition-all ${viewMode === 'list' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500'}`}
             >
-              리스트
+              {isEn ? 'List' : '리스트'}
             </button>
           </div>
         </div>
@@ -1153,7 +1154,7 @@ const ShippingReportView: React.FC<ShippingReportViewProps> = ({ sub, editId, cu
                     {lastRev && (
                       <div className="flex justify-between items-center text-[8px] font-bold">
                         <span className={`px-1.5 py-0.2 rounded border ${revColor?.bg} ${revColor?.text} ${revColor?.border}`}>
-                          수정: {lastRev.initials}
+                          {isEn ? `Mod: ${lastRev.initials}` : `수정: ${lastRev.initials}`}
                         </span>
                         <span className="text-slate-400">{lastRev.date.split(' ')[0]}</span>
                       </div>
@@ -1220,7 +1221,7 @@ const ShippingReportView: React.FC<ShippingReportViewProps> = ({ sub, editId, cu
         
         {filteredItems.length === 0 && (
           <div className="py-20 text-center text-slate-300 font-bold italic">
-            목록이 비어 있습니다.
+            {isEn ? 'List is empty.' : '목록이 비어 있습니다.'}
           </div>
         )}
       </div>

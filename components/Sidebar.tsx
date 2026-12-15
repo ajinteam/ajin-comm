@@ -66,8 +66,57 @@ const normalizeSub = (s: string): string => {
   return s;
 };
 
+const EN_SUB_LABELS: Record<string, string> = {
+  '사출발주서': 'Create Injection PO',
+  '사출 임시': 'Injection Drafts',
+  '사출 결재대기': 'Injection Pending',
+  '사출 반송': 'Injection Rejected',
+  '사출 결재완료': 'Injection Approved',
+  'AJ사출발주': 'AJ Injection PO',
+  '사출 수신함': 'Injection Inbox',
+  '주문서작성': 'Create Order',
+  '결재대기': 'Pending Approval',
+  '결재반송': 'Rejected',
+  '결재완료': 'Approved',
+  '서울(완료)': 'Seoul (Completed)',
+  '대천(완료)': 'Daecheon (Completed)',
+  '베트남(완료)': 'Vietnam (Completed)',
+  '송장작성': 'Create Invoice',
+  '송장임시': 'Draft Invoices',
+  '송장완료': 'Completed Invoices',
+  '서울': 'Seoul',
+  '대천': 'Daecheon',
+  '베트남': 'Vietnam',
+  'PO 발주서작성': 'Create PO',
+  '사출발주서_PO': 'Injection PO',
+  '인쇄발주서': 'Print PO',
+  '인쇄발주서 임시저장': 'Print PO Drafts',
+  '메탈발주서': 'Metal PO',
+  '메탈발주서 임시저장': 'Metal PO Drafts',
+  'PO 결재대기': 'PO Pending',
+  '설계 결재대기': 'Design Pending',
+  '이사 결재대기': 'Director Pending',
+  '대표 결재대기': 'CEO Pending',
+  'PO 결재반송': 'PO Rejected',
+  'PO 결재완료': 'PO Approved',
+  '수신처별 보관함': 'Vendor Archive',
+  '파일 업로드': 'File Upload',
+  'VN작성': 'Create VN Doc',
+  'VN주문서': 'VN Order',
+  'VN METAL발주서': 'VN Metal PO',
+  'VN지불요청서': 'VN Payment Req.',
+  'VN임시저장': 'VN Drafts',
+  'VN결재대기': 'VN Pending',
+  'VN결재반송': 'VN Rejected',
+  'VN결재완료': 'VN Approved',
+  'VN주문서완료': 'VN Orders Done',
+  'VN METAL발주서완료': 'VN Metal PO Done',
+  'VN지불요청서완료': 'VN Payment Done'
+};
+
 const Sidebar: React.FC<SidebarProps> = ({ currentView, setView, user, isOpen, onClose }) => {
   const isMaster = user.loginId === 'AJ5200';
+  const isEn = !!user.englishMode;
   const [isPOWritingExpanded, setIsPOWritingExpanded] = useState(false);
   const [isVNWritingExpanded, setIsVNWritingExpanded] = useState(false);
   const [isVNCompletedExpanded, setIsVNCompletedExpanded] = useState(false);
@@ -227,7 +276,7 @@ const Sidebar: React.FC<SidebarProps> = ({ currentView, setView, user, isOpen, o
       >
         <div className="flex items-center">
           {isNested && <span className="mr-2 opacity-30">└</span>}
-          {GLOBAL_SUB_LABELS[sub] || sub}
+          {GLOBAL_SUB_LABELS[sub] || (isEn ? (EN_SUB_LABELS[sub] || sub) : sub)}
         </div>
         {isExpandable && (
           <svg 
@@ -354,7 +403,7 @@ const Sidebar: React.FC<SidebarProps> = ({ currentView, setView, user, isOpen, o
                   <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-orange-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
                   </svg>
-                  <h2 className="text-xs font-black text-slate-200 uppercase tracking-widest">사출발주서</h2>
+                  <h2 className="text-xs font-black text-slate-200 uppercase tracking-widest">{isEn ? 'INJECTION PO' : '사출발주서'}</h2>
                 </div>
                 <svg xmlns="http://www.w3.org/2000/svg" className={`h-4 w-4 text-slate-400 transition-transform duration-300 ${isInjectionExpanded ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
@@ -384,7 +433,7 @@ const Sidebar: React.FC<SidebarProps> = ({ currentView, setView, user, isOpen, o
                   <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                   </svg>
-                  <h2 className="text-xs font-black text-slate-200 uppercase tracking-widest">주문서</h2>
+                  <h2 className="text-xs font-black text-slate-200 uppercase tracking-widest">{isEn ? 'INTERNAL ORDER' : '주문서'}</h2>
                 </div>
                 <svg xmlns="http://www.w3.org/2000/svg" className={`h-4 w-4 text-slate-400 transition-transform duration-300 ${isOrderExpanded ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
@@ -420,7 +469,7 @@ const Sidebar: React.FC<SidebarProps> = ({ currentView, setView, user, isOpen, o
                   <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                   </svg>
-                  <h2 className="text-xs font-black text-slate-200 uppercase tracking-widest">송장</h2>
+                  <h2 className="text-xs font-black text-slate-200 uppercase tracking-widest">{isEn ? 'DELIVERY INVOICE' : '송장'}</h2>
                 </div>
                 <svg xmlns="http://www.w3.org/2000/svg" className={`h-4 w-4 text-slate-400 transition-transform duration-300 ${isInvoiceExpanded ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
@@ -508,7 +557,7 @@ const Sidebar: React.FC<SidebarProps> = ({ currentView, setView, user, isOpen, o
                   <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
                   </svg>
-                  <h2 className="text-xs font-black text-slate-200 uppercase tracking-widest">발주서</h2>
+                  <h2 className="text-xs font-black text-slate-200 uppercase tracking-widest">{isEn ? 'PURCHASE ORDER' : '발주서'}</h2>
                 </div>
                 <svg xmlns="http://www.w3.org/2000/svg" className={`h-4 w-4 text-slate-400 transition-transform duration-300 ${isPurchaseExpanded ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
@@ -548,7 +597,7 @@ const Sidebar: React.FC<SidebarProps> = ({ currentView, setView, user, isOpen, o
                   <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                   </svg>
-                  <h2 className="text-xs font-black text-slate-200 uppercase tracking-widest">VN베트남</h2>
+                  <h2 className="text-xs font-black text-slate-200 uppercase tracking-widest">{isEn ? 'VN VIETNAM' : 'VN베트남'}</h2>
                 </div>
                 <svg xmlns="http://www.w3.org/2000/svg" className={`h-4 w-4 text-slate-400 transition-transform duration-300 ${isVietnamExpanded ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
@@ -586,7 +635,7 @@ const Sidebar: React.FC<SidebarProps> = ({ currentView, setView, user, isOpen, o
                 <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-rose-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
                 </svg>
-                <h2 className="text-xs font-black text-slate-200 uppercase tracking-widest">파일관리</h2>
+                <h2 className="text-xs font-black text-slate-200 uppercase tracking-widest">{isEn ? 'FILE STORAGE' : '파일관리'}</h2>
               </div>
               <div className="space-y-0.5 ml-2 border-l border-slate-800">
                 <button
@@ -600,7 +649,7 @@ const Sidebar: React.FC<SidebarProps> = ({ currentView, setView, user, isOpen, o
                       : 'text-slate-400 hover:bg-slate-800 hover:text-white'
                   }`}
                 >
-                  파일 업로드
+                  {isEn ? 'File Upload' : '파일 업로드'}
                 </button>
               </div>
             </div>
@@ -612,7 +661,7 @@ const Sidebar: React.FC<SidebarProps> = ({ currentView, setView, user, isOpen, o
               <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
               </svg>
-              <h2 className="text-xs font-black text-slate-200 uppercase tracking-widest">휴지통</h2>
+              <h2 className="text-xs font-black text-slate-200 uppercase tracking-widest">{isEn ? 'TRASH' : '휴지통'}</h2>
             </div>
             <div className="space-y-0.5 ml-2 border-l border-slate-800">
               <button
@@ -626,8 +675,8 @@ const Sidebar: React.FC<SidebarProps> = ({ currentView, setView, user, isOpen, o
                     : 'text-slate-400 hover:bg-slate-800 hover:text-white'
                 }`}
               >
-                <span>휴지통 관리</span>
-                <span className="text-[10px] bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded-full font-bold">7일 보관</span>
+                <span>{isEn ? 'Trash Manager' : '휴지통 관리'}</span>
+                <span className="text-[10px] bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded-full font-bold">{isEn ? '7 Days' : '7일 보관'}</span>
               </button>
             </div>
           </div>

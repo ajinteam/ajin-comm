@@ -131,7 +131,7 @@ export const StaleDraftModal: React.FC<StaleDraftModalProps> = ({
   const visibleEntries = entries.filter(e => !dismissedIds.has(`${e.kind}:${e.id}`));
   if (visibleEntries.length === 0) return null;
 
-  const isEn = !/[가-힣]/.test(currentUser.initials || '');
+  const isEn = Boolean(currentUser.englishMode) || !/[가-힣]/.test(currentUser.initials || '');
 
   const handleOpenDoc = (entry: StaleDraftEntry) => {
     setDismissedIds(prev => new Set(prev).add(`${entry.kind}:${entry.id}`));

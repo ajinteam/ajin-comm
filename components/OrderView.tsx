@@ -93,7 +93,7 @@ const RenderDocumentTable = React.memo(({
   isVietnameseLabels, translatedLocation,
   selection, setSelection, handleCellMouseDown, handleCellMouseEnter, merges, aligns, borders, handlePaste, takeSnapshot,
   handleInsertRow, handleDeleteTableRow,
-  formSkipManager, formSkipHead, setFormSkipManager, setFormSkipHead
+  formSkipManager, formSkipHead, setFormSkipManager, setFormSkipHead, isEn
 }: any) => {
   const location = isCreate ? formLocation : order?.location;
   const stamps = isCreate ? {} : order?.stamps;
@@ -190,7 +190,7 @@ const RenderDocumentTable = React.memo(({
                         ? 'cursor-pointer hover:bg-slate-50 select-none'
                         : (!order?.skipManager && !stamps?.manager && (stamps?.head || order?.skipHead) && order?.status === OrderSubCategory.PENDING ? 'cursor-pointer hover:bg-amber-50' : '')
                     }`}
-                    title={isCreate ? '클릭하여 과장 결재 PASS 활성/비활성 전환' : undefined}
+                    title={isCreate ? (isEn ? 'Click to toggle Manager Approval PASS' : '클릭하여 과장 결재 PASS 활성/비활성 전환') : undefined}
                     onClick={() => {
                       if (isCreate) {
                         setFormSkipManager && setFormSkipManager((prev: boolean) => !prev);
@@ -210,7 +210,7 @@ const RenderDocumentTable = React.memo(({
                     ) : stamps?.manager ? (
                       <div className="flex flex-col items-center"><span className="font-bold text-green-700 text-[11px]">{getInitials(stamps.manager.userId)}</span><span className="text-[8px] opacity-70 leading-tight mt-0.5">{formatCompletionDate(stamps.manager.timestamp, isVietnam)}</span></div>
                     ) : (order?.status === OrderSubCategory.PENDING && (stamps?.head || order?.skipHead)) ? (
-                      <span className="text-[9px] text-slate-400">승인</span>
+                      <span className="text-[9px] text-slate-400">{isEn ? 'Approve' : '승인'}</span>
                     ) : null}
                   </td>
                 )}
@@ -220,7 +220,7 @@ const RenderDocumentTable = React.memo(({
                       ? 'cursor-pointer hover:bg-slate-50 select-none'
                       : (!isCreate && !(location === 'SEOUL' && order?.skipHead) && !stamps?.head && order?.status === OrderSubCategory.PENDING ? 'cursor-pointer hover:bg-amber-50' : '')
                   }`}
-                  title={isCreate && location === 'SEOUL' ? '클릭하여 법인장 결재 PASS 활성/비활성 전환' : undefined}
+                  title={isCreate && location === 'SEOUL' ? (isEn ? 'Click to toggle Head Approval PASS' : '클릭하여 법인장 결재 PASS 활성/비활성 전환') : undefined}
                   onClick={() => {
                     if (isCreate && location === 'SEOUL') {
                       setFormSkipHead && setFormSkipHead((prev: boolean) => !prev);
@@ -240,7 +240,7 @@ const RenderDocumentTable = React.memo(({
                   ) : stamps?.head ? (
                     <div className="flex flex-col items-center"><span className="font-bold text-green-700 text-[11px]">{getInitials(stamps.head.userId)}</span><span className="text-[8px] opacity-70 leading-tight mt-0.5">{formatCompletionDate(stamps.head.timestamp, isVietnam)}</span></div>
                   ) : (!isCreate && order?.status === OrderSubCategory.PENDING) ? (
-                    <span className="text-[9px] text-slate-400">승인</span>
+                    <span className="text-[9px] text-slate-400">{isEn ? 'Approve' : '승인'}</span>
                   ) : null}
                 </td>
                 {showDirector && (
@@ -252,7 +252,7 @@ const RenderDocumentTable = React.memo(({
                     }`}
                     onClick={() => !isCreate && !stamps?.director && (stamps?.head || order?.skipHead) && (stamps?.manager || order?.skipManager) && order?.status === OrderSubCategory.PENDING && handleStampAction(order!, 'director')}
                   >
-                    {stamps?.director ? <div className="flex flex-col items-center"><span className="font-bold text-green-700 text-[11px]">{getInitials(stamps.director.userId)}</span><span className="text-[8px] opacity-70 leading-tight mt-0.5">{formatCompletionDate(stamps.director.timestamp, isVietnam)}</span></div> : (!isCreate && order?.status === OrderSubCategory.PENDING && (stamps?.head || order?.skipHead) && (stamps?.manager || order?.skipManager)) ? <span className="text-[9px] text-slate-400">승인</span> : null}
+                    {stamps?.director ? <div className="flex flex-col items-center"><span className="font-bold text-green-700 text-[11px]">{getInitials(stamps.director.userId)}</span><span className="text-[8px] opacity-70 leading-tight mt-0.5">{formatCompletionDate(stamps.director.timestamp, isVietnam)}</span></div> : (!isCreate && order?.status === OrderSubCategory.PENDING && (stamps?.head || order?.skipHead) && (stamps?.manager || order?.skipManager)) ? <span className="text-[9px] text-slate-400">{isEn ? 'Approve' : '승인'}</span> : null}
                   </td>
                 )}
               </tr>
@@ -371,13 +371,13 @@ const RenderDocumentTable = React.memo(({
                     <td className="border border-slate-900 p-2 text-center align-middle bg-slate-50/30 no-print">
                       {isCreate ? (
                         <div className="flex items-center justify-center gap-1">
-                          <button onClick={() => handleInsertRow(idx)} className="w-5 h-5 flex items-center justify-center bg-blue-50 text-blue-600 rounded-full hover:bg-blue-600 hover:text-white transition-all text-xs font-bold" title="행 삽입">+</button>
-                          <button onClick={() => handleDeleteTableRow(idx)} className="w-5 h-5 flex items-center justify-center bg-red-50 text-red-600 rounded-full hover:bg-red-600 hover:text-white transition-all text-xs font-bold" title="행 삭제">-</button>
+                          <button onClick={() => handleInsertRow(idx)} className="w-5 h-5 flex items-center justify-center bg-blue-50 text-blue-600 rounded-full hover:bg-blue-600 hover:text-white transition-all text-xs font-bold" title={isEn ? 'Insert Row' : '행 삽입'}>+</button>
+                          <button onClick={() => handleDeleteTableRow(idx)} className="w-5 h-5 flex items-center justify-center bg-red-50 text-red-600 rounded-full hover:bg-red-600 hover:text-white transition-all text-xs font-bold" title={isEn ? 'Delete Row' : '행 삭제'}>-</button>
                         </div>
                       ) : (
                         <>
                           {(order?.status === OrderSubCategory.PENDING || order?.status === OrderSubCategory.REJECTED) && !row.isDeleted && (row.model || row.itemName || (row.id && row.id.startsWith('NEW-'))) && (
-                            <button onClick={() => handleRowDelete(order!, row.id, idx)} className="text-[10px] px-2 py-1 bg-red-100 text-red-600 hover:bg-red-600 hover:text-white rounded font-bold shadow-sm">삭제</button>
+                            <button onClick={() => handleRowDelete(order!, row.id, idx)} className="text-[10px] px-2 py-1 bg-red-100 text-red-600 hover:bg-red-600 hover:text-white rounded font-bold shadow-sm">{isEn ? 'Delete' : '삭제'}</button>
                           )}
                           {row.modLog && <div className="text-[8px] md:text-[9px] text-slate-500 mt-1 leading-tight font-sans"><span className="font-bold">{row.modLog.type === 'DELETE' ? 'DEL' : 'MOD'}:</span> {getInitials(row.modLog.userId)}<br/>{formatCompletionDate(row.modLog.timestamp, isVietnam)}</div>}
                         </>
@@ -396,23 +396,23 @@ const RenderDocumentTable = React.memo(({
 
         {isCreate && (
           <div className="mt-8 md:mt-12 flex justify-center no-print pb-8">
-            <button onClick={handleCreateSubmit} className="px-8 md:px-12 py-3 md:py-4 bg-slate-900 text-white rounded-lg font-black text-xl md:text-2xl hover:bg-blue-600 shadow-2xl transition-all active:scale-95">{order ? '수 정 완 료 (재제출)' : '주 문 서 작 성 완 료'}</button>
+            <button onClick={handleCreateSubmit} className="px-8 md:px-12 py-3 md:py-4 bg-slate-900 text-white rounded-lg font-black text-xl md:text-2xl hover:bg-blue-600 shadow-2xl transition-all active:scale-95">{order ? (isEn ? 'Update & Resubmit Order' : '수 정 완 료 (재제출)') : (isEn ? 'Submit Order' : '주 문 서 작 성 완 료')}</button>
           </div>
         )}
 
         {!isCreate && order?.status === OrderSubCategory.APPROVED && !order.stamps?.final && (
           <div className="mt-8 md:mt-12 flex flex-col items-center justify-center no-print pt-10 border-t border-slate-100 pb-8">
-            <button onClick={() => handleFinalComplete(order)} className="px-10 md:px-16 py-4 md:py-5 bg-blue-600 text-white rounded-2xl font-black text-xl md:text-2xl hover:bg-blue-700 shadow-2xl transition-all active:scale-95">완 료</button>
-            <p className="mt-4 text-blue-500 text-xs md:sm font-bold tracking-tight text-center px-4">지정된 구매 주체({location === 'SEOUL' ? '서울' : location === 'DAECHEON' ? '대천' : '베트남'}) 폴더로 보관됩니다.</p>
+            <button onClick={() => handleFinalComplete(order)} className="px-10 md:px-16 py-4 md:py-5 bg-blue-600 text-white rounded-2xl font-black text-xl md:text-2xl hover:bg-blue-700 shadow-2xl transition-all active:scale-95">{isEn ? 'Archive Complete' : '완 료'}</button>
+            <p className="mt-4 text-blue-500 text-xs md:sm font-bold tracking-tight text-center px-4">{isEn ? `Will be archived into the (${location === 'SEOUL' ? 'Seoul' : location === 'DAECHEON' ? 'Daecheon' : 'Vietnam'}) folder.` : `지정된 구매 주체(${location === 'SEOUL' ? '서울' : location === 'DAECHEON' ? '대천' : '베트남'}) 폴더로 보관됩니다.`}</p>
           </div>
         )}
 
         {isFinalApproved && stamps?.final && (
           <div className="mt-8 md:mt-12 flex flex-col md:flex-row justify-end items-end md:items-center gap-4 text-xs font-bold no-print pb-8">
             <div className="bg-slate-100 px-4 md:px-5 py-2 md:py-3 rounded-xl border border-slate-200 shadow-sm flex items-center gap-4">
-              <div><span className="text-slate-400 mr-2 tracking-tighter uppercase">완료:</span><span className="text-blue-600">{getInitials(stamps.final?.userId)}</span></div>
+              <div><span className="text-slate-400 mr-2 tracking-tighter uppercase">{isEn ? 'Archived By:' : '완료:'}</span><span className="text-blue-600">{getInitials(stamps.final?.userId)}</span></div>
               <div className="w-[1px] h-3 bg-slate-300"></div>
-              <div><span className="text-slate-400 mr-2 tracking-tighter uppercase">완료일:</span><span className="text-slate-800 tracking-tighter">{formatCompletionDate(stamps.final?.timestamp || '', isVietnam)}</span></div>
+              <div><span className="text-slate-400 mr-2 tracking-tighter uppercase">{isEn ? 'Date:' : '완료일:'}</span><span className="text-slate-800 tracking-tighter">{formatCompletionDate(stamps.final?.timestamp || '', isVietnam)}</span></div>
             </div>
             <div className="bg-green-100 text-green-700 px-4 py-2 md:py-3 rounded-xl border border-green-200 uppercase tracking-widest text-[10px] shadow-sm">ARCHIVED</div>
           </div>
@@ -448,6 +448,7 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
+  const isEn = !!currentUser.englishMode;
   const isMaster = currentUser.loginId === 'AJ5200';
   const [formLocation, setFormLocation] = useState<'SEOUL' | 'DAECHEON' | 'VIETNAM'>('SEOUL');
   const [formUsageLocation, setFormUsageLocation] = useState<string>('서울');
@@ -653,10 +654,10 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
       };
       setActiveOrder(updatedOrder);
       setIsVietnameseLabels(true);
-      alert('베트남어 번역이 완료되었습니다.');
+      alert(isEn ? 'Vietnamese translation completed.' : '베트남어 번역이 완료되었습니다.');
     } catch (e) {
       console.error(e);
-      alert('번역 중 오류가 발생했습니다.');
+      alert(isEn ? 'An error occurred during translation.' : '번역 중 오류가 발생했습니다.');
     } finally {
       setIsTranslating(false);
     }
@@ -683,7 +684,7 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
    * 1. 주문서 작성 완료 및 결재 요청 처리 (잔디 알림 연동)
    */
   const handleCreateSubmit = () => {
-    if (!formTitle.trim()) { alert('제목을 입력해주세요.'); return; }
+    if (!formTitle.trim()) { alert(isEn ? 'Please enter a document title.' : '제목을 입력해주세요.'); return; }
     const validRows = formRows.filter(r => r.dept.trim() || r.model.trim() || r.itemName.trim() || r.price.trim());
     
     // 구매처에 따른 채널 및 지역 텍스트 설정 (서울 및 대천은 KR, 베트남은 VN)
@@ -730,7 +731,7 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
       // JANDI 알림: 첫 번째 실제 결재자에게 요청 (서울 PASS 여부에 따라 의순 -> 재성 -> 무연)
       sendJandiNotification(channel, 'REQUEST', notifyTitle, firstApprover, formDate);
 
-      alert('수정이 완료되어 결재대기로 재제출되었습니다.');
+      alert(isEn ? 'Updated and resubmitted for approval.' : '수정이 완료되어 결재대기로 재제출되었습니다.');
       setEditingOrderId(null);
       setOriginalRejectedOrder(null);
       setFormRows(createInitialRows(6));
@@ -769,7 +770,7 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
       // JANDI 알림: 첫 번째 실제 결재자에게 요청 (서울 PASS 여부에 따라 의순 -> 재성 -> 무연)
       sendJandiNotification(channel, 'REQUEST', notifyTitle, firstApprover, formDate);
 
-      alert('작성이 완료되었습니다.');
+      alert(isEn ? 'Order submitted successfully.' : '작성이 완료되었습니다.');
       setFormRows(createInitialRows(6));
       setFormTitle('');
       setFormUsageLocation('서울');
@@ -1237,11 +1238,11 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
 
     const userInit = currentUser.initials.toLowerCase().trim();
     const isMaster = currentUser.loginId === 'AJ5200';
-    if (type === 'head' && !isMaster && userInit !== '의순') { alert('법인장 결재 권한이 없습니다. (의순 전용)'); return; }
-    if (type === 'manager' && !isMaster && userInit !== '재성') { alert('과장 결재 권한이 없습니다. (재성 전용)'); return; }
-    if (type === 'director' && !isMaster && userInit !== '무연') { alert('이사 결재 권한이 없습니다. (무연 전용)'); return; }
+    if (type === 'head' && !isMaster && userInit !== '의순') { alert(isEn ? 'Head approval permission required.' : '법인장 결재 권한이 없습니다. (의순 전용)'); return; }
+    if (type === 'manager' && !isMaster && userInit !== '재성') { alert(isEn ? 'Manager approval permission required.' : '과장 결재 권한이 없습니다. (재성 전용)'); return; }
+    if (type === 'director' && !isMaster && userInit !== '무연') { alert(isEn ? 'Director approval permission required.' : '이사 결재 권한이 없습니다. (무연 전용)'); return; }
     
-    if (!window.confirm('결재를 승인하시겠습니까?')) {
+    if (!window.confirm(isEn ? 'Approve this document?' : '결재를 승인하시겠습니까?')) {
       return;
     }
 
@@ -1288,9 +1289,9 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
     }
 
     if (nextStatus === OrderSubCategory.APPROVED) {
-      alert('최종 결재가 승인되어 결재완료 폴더로 이동되었습니다.');
+      alert(isEn ? 'Final approval completed and moved to Approved Orders.' : '최종 결재가 승인되어 결재완료 폴더로 이동되었습니다.');
     } else {
-      alert('결재 승인이 완료되었습니다.');
+      alert(isEn ? 'Approval completed.' : '결재 승인이 완료되었습니다.');
     }
     setActiveOrder(null);
   };
@@ -1311,7 +1312,7 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
       return o;
     });
     saveOrders(updatedOrders, updatedDoc);
-    alert('최종 보관 처리가 완료되었습니다.');
+    alert(isEn ? 'Final archiving completed.' : '최종 보관 처리가 완료되었습니다.');
     setActiveOrder(null);
   };
 
@@ -1320,7 +1321,7 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
    */
   const handleRejectAction = () => {
     if (!rejectingOrder) return;
-    if (!rejectReasonText.trim()) { alert('반송 사유를 입력해 주세요.'); return; }
+    if (!rejectReasonText.trim()) { alert(isEn ? 'Please enter a rejection reason.' : '반송 사유를 입력해 주세요.'); return; }
     
     let updatedDoc: OrderItem | undefined;
     const updatedOrders = orders.map(item => {
@@ -1357,7 +1358,7 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
     setRejectingOrder(null);
     setRejectReasonText('');
     setActiveOrder(null);
-    alert('주문서가 반송되었습니다.');
+    alert(isEn ? 'Order has been rejected.' : '주문서가 반송되었습니다.');
     setView({ type: 'ORDER', sub: OrderSubCategory.REJECTED });
   };
 
@@ -1380,13 +1381,13 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
 
   const handleFileDelete = async (orderId: string) => {
     if (!isMaster) return;
-    if (!confirm('정말로 삭제하시겠습니까? 삭제된 문서는 휴지통으로 이동합니다.')) return;
+    if (!confirm(isEn ? 'Are you sure you want to delete? Deleted items move to Trash.' : '정말로 삭제하시겠습니까? 삭제된 문서는 휴지통으로 이동합니다.')) return;
     const orderToDelete = orders.find(o => o.id === orderId);
     try {
       await deleteSingleDoc('orders', orderId, orderToDelete);
       saveOrders(orders.filter(o => o.id !== orderId));
       setDeletingFileId(null); setActiveOrder(null);
-      alert('삭제되어 휴지통으로 이동했습니다.');
+      alert(isEn ? 'Moved to Trash.' : '삭제되어 휴지통으로 이동했습니다.');
     } catch (e) {
       console.error('[Delete Failed]', e);
     }
@@ -1479,14 +1480,14 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
     const isSeoul = item.location === 'SEOUL';
     const steps: { id: string; label: string; info: any; skipped?: boolean }[] = isSeoul 
       ? [
-          { id: 'writer', label: '작성', info: item.stamps.writer },
-          { id: 'head', label: '법인장', info: item.stamps.head, skipped: !!item.skipHead },
-          { id: 'manager', label: '과장', info: item.stamps.manager, skipped: !!item.skipManager },
-          { id: 'director', label: '이사', info: item.stamps.director }
+          { id: 'writer', label: isEn ? 'Writer' : '작성', info: item.stamps.writer },
+          { id: 'head', label: isEn ? 'Head' : '법인장', info: item.stamps.head, skipped: !!item.skipHead },
+          { id: 'manager', label: isEn ? 'Manager' : '과장', info: item.stamps.manager, skipped: !!item.skipManager },
+          { id: 'director', label: isEn ? 'Director' : '이사', info: item.stamps.director }
         ]
       : [
-          { id: 'writer', label: '작성', info: item.stamps.writer },
-          { id: 'head', label: '법인장', info: item.stamps.head }
+          { id: 'writer', label: isEn ? 'Writer' : '작성', info: item.stamps.writer },
+          { id: 'head', label: isEn ? 'Head' : '법인장', info: item.stamps.head }
         ];
 
     let currentStepIdx = 0;
@@ -1521,13 +1522,32 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
                 {step.skipped && <span className="text-[7px] font-black text-white leading-none">P</span>}
               </div>
               <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 bg-slate-900 text-white text-[8px] font-black rounded opacity-0 group-hover/step:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-20 uppercase tracking-tighter shadow-xl">
-                {step.label} {step.skipped ? '(PASS)' : step.info ? `(${userAccounts.find(u => u.loginId === step.info?.userId)?.initials || step.info.userId})` : idx === currentStepIdx ? '(대기)' : ''}
+                {step.label} {step.skipped ? '(PASS)' : step.info ? `(${userAccounts.find(u => u.loginId === step.info?.userId)?.initials || step.info.userId})` : idx === currentStepIdx ? (isEn ? '(Pending)' : '(대기)') : ''}
               </div>
             </div>
           );
         })}
       </div>
     );
+  };
+
+  const getOrderSubLabel = (s: string) => {
+    if (!isEn) return s;
+    switch (s) {
+      case OrderSubCategory.CREATE: return 'Create Order';
+      case OrderSubCategory.PENDING: return 'Pending Approval';
+      case OrderSubCategory.REJECTED: return 'Rejected';
+      case OrderSubCategory.APPROVED: return 'Approved Orders';
+      case OrderSubCategory.APPROVED_SEOUL: return 'Seoul (Completed)';
+      case OrderSubCategory.APPROVED_DAECHEON: return 'Daecheon (Completed)';
+      case OrderSubCategory.APPROVED_VIETNAM: return 'Vietnam (Completed)';
+      default: return s;
+    }
+  };
+
+  const getLocationLabel = (loc: string) => {
+    if (isEn) return loc === 'SEOUL' ? 'Seoul' : loc === 'DAECHEON' ? 'Daecheon' : 'Vietnam';
+    return loc === 'SEOUL' ? '서울' : loc === 'DAECHEON' ? '대천' : '베트남';
   };
 
   if (sub === OrderSubCategory.CREATE || editingOrderId) return (
@@ -1545,10 +1565,10 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
             className="flex items-center gap-2 px-5 py-2.5 bg-white border border-slate-300 rounded-2xl font-bold text-sm shadow-sm hover:bg-slate-50 transition-all active:scale-95"
           >
            
-            ← 닫기
+            {isEn ? '← Close' : '← 닫기'}
           </button>
-          <button onClick={handleUndo} disabled={undoStack.length === 0} className={`flex items-center gap-2 px-5 py-2.5 rounded-2xl font-black text-sm shadow-xl transition-all active:scale-95 ${undoStack.length > 0 ? 'bg-slate-700 text-white hover:bg-slate-900' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}`}><svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" /></svg>되돌리기 ({undoStack.length})</button>
-          {editingOrderId && <span className="bg-red-50 text-red-600 px-3 py-1 rounded-full text-xs font-black animate-pulse border border-red-200">반송 건 수정 중</span>}
+          <button onClick={handleUndo} disabled={undoStack.length === 0} className={`flex items-center gap-2 px-5 py-2.5 rounded-2xl font-black text-sm shadow-xl transition-all active:scale-95 ${undoStack.length > 0 ? 'bg-slate-700 text-white hover:bg-slate-900' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}`}><svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" /></svg>{isEn ? `Undo (${undoStack.length})` : `되돌리기 (${undoStack.length})`}</button>
+          {editingOrderId && <span className="bg-red-50 text-red-600 px-3 py-1 rounded-full text-xs font-black animate-pulse border border-red-200">{isEn ? 'Editing Rejected Order' : '반송 건 수정 중'}</span>}
         </div>
       </div>
       {selection && (
@@ -1562,8 +1582,8 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
           >
             Cell Tools (F4: Merge)
           </span>
-          <button onClick={handleMerge} className="px-3 py-1.5 bg-blue-600 text-white rounded-lg text-xs font-bold hover:bg-blue-700 shadow-sm transition-all whitespace-nowrap">셀 병합</button>
-          <button onClick={handleUnmerge} className="px-3 py-1.5 bg-slate-100 text-slate-600 rounded-lg text-xs font-bold hover:bg-slate-200 shadow-sm transition-all whitespace-nowrap">병합 해제</button>
+          <button onClick={handleMerge} className="px-3 py-1.5 bg-blue-600 text-white rounded-lg text-xs font-bold hover:bg-blue-700 shadow-sm transition-all whitespace-nowrap">{isEn ? 'Merge Cells' : '셀 병합'}</button>
+          <button onClick={handleUnmerge} className="px-3 py-1.5 bg-slate-100 text-slate-600 rounded-lg text-xs font-bold hover:bg-slate-200 shadow-sm transition-all whitespace-nowrap">{isEn ? 'Unmerge' : '병합 해제'}</button>
           <div className="h-6 w-[1px] bg-slate-200 mx-1"></div>
           <div className="flex bg-slate-100 p-1 rounded-lg">
             <button onClick={() => handleAlign('left')} className="p-1.5 hover:bg-white rounded transition-all"><svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M3 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 5a1 1 0 011-1h6a1 1 0 110 2H4a1 1 0 01-1-1zm0 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z" clipRule="evenodd" /></svg></button>
@@ -1573,15 +1593,15 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
           <div className="h-6 w-[1px] bg-slate-200 mx-1"></div>
           <div className="flex bg-slate-100 p-1 rounded-lg gap-1">
             <select value={activeBorderStyle} onChange={(e) => setActiveBorderStyle(e.target.value)} className="text-[10px] font-bold bg-white border border-slate-200 rounded px-1 outline-none">
-              <option value="solid">실선</option>
-              <option value="dotted">점선</option>
-              <option value="none">선없음</option>
+              <option value="solid">{isEn ? 'Solid' : '실선'}</option>
+              <option value="dotted">{isEn ? 'Dotted' : '점선'}</option>
+              <option value="none">{isEn ? 'None' : '선없음'}</option>
             </select>
-            <button onClick={() => handleBorderApply('outer', activeBorderStyle)} className="px-2 py-1 bg-white hover:bg-blue-50 text-[10px] font-bold border border-slate-200 rounded transition-all shadow-sm">외측</button>
-            <button onClick={() => handleBorderApply('inner', activeBorderStyle)} className="px-2 py-1 bg-white hover:bg-blue-50 text-[10px] font-bold border border-slate-200 rounded transition-all shadow-sm">내측</button>
+            <button onClick={() => handleBorderApply('outer', activeBorderStyle)} className="px-2 py-1 bg-white hover:bg-blue-50 text-[10px] font-bold border border-slate-200 rounded transition-all shadow-sm">{isEn ? 'Outer' : '외측'}</button>
+            <button onClick={() => handleBorderApply('inner', activeBorderStyle)} className="px-2 py-1 bg-white hover:bg-blue-50 text-[10px] font-bold border border-slate-200 rounded transition-all shadow-sm">{isEn ? 'Inner' : '내측'}</button>
           </div>
           <div className="h-6 w-[1px] bg-slate-200 mx-1"></div>
-          <button onClick={handleClearSelectionText} className="px-3 py-1.5 bg-red-50 text-red-600 rounded-lg text-xs font-bold hover:bg-red-600 hover:text-white transition-all whitespace-nowrap">전체 삭제</button>
+          <button onClick={handleClearSelectionText} className="px-3 py-1.5 bg-red-50 text-red-600 rounded-lg text-xs font-bold hover:bg-red-600 hover:text-white transition-all whitespace-nowrap">{isEn ? 'Clear All' : '전체 삭제'}</button>
           <button onClick={() => setSelection(null)} className="p-1 text-slate-400 hover:text-slate-900 ml-2"><svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M6 18L18 6M6 6l12 12"/></svg></button>
         </div>
       )}
@@ -1596,6 +1616,7 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
           merges={merges} aligns={aligns} borders={borders} handlePaste={handlePaste} takeSnapshot={takeSnapshot}
           handleInsertRow={handleInsertRow} handleDeleteTableRow={handleDeleteTableRow}
           formSkipManager={formSkipManager} formSkipHead={formSkipHead} setFormSkipManager={setFormSkipManager} setFormSkipHead={setFormSkipHead}
+          isEn={isEn}
         />
       </div>
     </div>
@@ -1619,19 +1640,19 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
       <div className="space-y-4 md:space-y-6 text-left pb-12">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div>
-            <h2 className="text-2xl md:text-3xl font-black text-slate-900">{sub}</h2>
+            <h2 className="text-2xl md:text-3xl font-black text-slate-900">{getOrderSubLabel(sub)}</h2>
             <div className="flex flex-wrap items-center gap-2 md:gap-4 mt-2">
-              <p className="text-slate-500 text-xs md:sm">총 {totalItems}건</p>
+              <p className="text-slate-500 text-xs md:sm">{isEn ? `Total ${totalItems}` : `총 ${totalItems}건`}</p>
               <div className="hidden md:block h-4 w-[1px] bg-slate-300"></div>
               <div className="flex bg-slate-200 p-1 rounded-lg">
-                <button onClick={() => setViewMode('ICON')} className={`px-3 py-1 rounded-md text-[10px] font-bold transition-all ${viewMode === 'ICON' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>아이콘</button>
-                <button onClick={() => setViewMode('DETAIL')} className={`px-3 py-1 rounded-md text-[10px] font-bold transition-all ${viewMode === 'DETAIL' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>리스트</button>
+                <button onClick={() => setViewMode('ICON')} className={`px-3 py-1 rounded-md text-[10px] font-bold transition-all ${viewMode === 'ICON' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>{isEn ? 'Grid' : '아이콘'}</button>
+                <button onClick={() => setViewMode('DETAIL')} className={`px-3 py-1 rounded-md text-[10px] font-bold transition-all ${viewMode === 'DETAIL' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>{isEn ? 'List' : '리스트'}</button>
               </div>
             </div>
           </div>
           {isSearchableFolder && (
             <div className="relative w-full md:max-w-sm">
-              <input type="text" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="기종/품목 검색..." className="w-full px-4 md:px-5 py-2.5 md:py-3 rounded-xl md:rounded-2xl border border-slate-200 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white text-sm font-medium"/>
+              <input type="text" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder={isEn ? 'Search model / item...' : '기종/품목 검색...'} className="w-full px-4 md:px-5 py-2.5 md:py-3 rounded-xl md:rounded-2xl border border-slate-200 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white text-sm font-medium"/>
               <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 md:h-5 md:w-5 absolute right-4 top-1/2 -translate-y-1/2 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
             </div>
           )}
@@ -1640,7 +1661,7 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
         {viewMode === 'ICON' ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-8">
             {paginatedItems.length === 0 ? (
-              <div className="col-span-full py-16 md:py-32 text-center text-slate-400 border-4 border-dashed rounded-3xl bg-white/50 text-sm md:text-lg">폴더가 비어 있습니다.</div>
+              <div className="col-span-full py-16 md:py-32 text-center text-slate-400 border-4 border-dashed rounded-3xl bg-white/50 text-sm md:text-lg">{isEn ? 'This folder is empty.' : '폴더가 비어 있습니다.'}</div>
             ) : (
               paginatedItems.map(o => {
                 const colors = getLocationColor(o.location);
@@ -1655,7 +1676,7 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
                       }
                     }} className="w-full bg-white p-6 md:p-8 rounded-2xl md:rounded-3xl shadow-sm border-2 border-slate-100 hover:border-blue-500 hover:shadow-xl transition-all flex flex-col items-center relative overflow-hidden text-center h-full">
                       <div className={`absolute top-2 right-2 md:top-3 md:right-3 px-1.5 py-0.5 rounded text-[8px] md:text-[9px] font-bold border ${colors.bg} ${colors.text} border-current opacity-70 z-10`}>
-                        {o.location === 'SEOUL' ? '서울' : o.location === 'DAECHEON' ? '대천' : '베트남'}
+                        {getLocationLabel(o.location)}
                       </div>
                       <div className={`w-12 h-16 md:w-16 md:h-20 ${colors.bg} ${colors.groupHover} rounded-lg shadow-inner mb-4 md:mb-6 flex items-center justify-center border border-slate-100 transition-colors relative`}>
                         <svg xmlns="http://www.w3.org/2000/svg" className={`h-6 w-6 md:h-8 md:w-8 ${colors.text} opacity-60`} fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
@@ -1667,7 +1688,7 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
 
                       {sub === OrderSubCategory.REJECTED && o.rejectReason && (
                         <div className="mt-3 p-2 bg-red-50 border border-red-100 rounded-lg text-left w-full">
-                          <p className="text-[9px] font-black text-red-600 uppercase mb-0.5 tracking-tighter">반송사유</p>
+                          <p className="text-[9px] font-black text-red-600 uppercase mb-0.5 tracking-tighter">{isEn ? 'Reject Reason' : '반송사유'}</p>
                           <p className="text-[10px] text-red-700 leading-tight font-medium line-clamp-2">{o.rejectReason}</p>
                         </div>
                       )}
@@ -1685,12 +1706,12 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
             <table className="w-full text-left min-w-[600px]">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200">
-                  <th className="px-4 md:px-6 py-3 md:py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest">날짜</th>
-                  <th className="px-4 md:px-6 py-3 md:py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest">제목</th>
-                  <th className="px-4 md:px-6 py-3 md:py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-center">구매 주체</th>
-                  <th className="px-4 md:px-6 py-3 md:py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-center">작성자</th>
-                  <th className="px-4 md:px-6 py-3 md:py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-center">상태</th>
-                  <th className="px-4 md:px-6 py-3 md:py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-right">관리</th>
+                  <th className="px-4 md:px-6 py-3 md:py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest">{isEn ? 'Date' : '날짜'}</th>
+                  <th className="px-4 md:px-6 py-3 md:py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest">{isEn ? 'Title' : '제목'}</th>
+                  <th className="px-4 md:px-6 py-3 md:py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-center">{isEn ? 'Buyer' : '구매 주체'}</th>
+                  <th className="px-4 md:px-6 py-3 md:py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-center">{isEn ? 'Author' : '작성자'}</th>
+                  <th className="px-4 md:px-6 py-3 md:py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-center">{isEn ? 'Status' : '상태'}</th>
+                  <th className="px-4 md:px-6 py-3 md:py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-right">{isEn ? 'Actions' : '관리'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -1706,10 +1727,10 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
                     }}>
                       <td className="px-4 md:px-6 py-3 md:py-4 text-xs font-mono text-slate-500 whitespace-nowrap">{o.date}</td>
                       <td className="px-4 md:px-6 py-3 md:py-4 text-xs md:text-sm font-black text-slate-800">{o.title}</td>
-                      <td className="px-4 md:px-6 py-3 md:py-4 text-center"><span className={`inline-block px-2 md:px-3 py-0.5 md:py-1 rounded-full text-[9px] md:text-[10px] font-bold border ${colors.bg} ${colors.text} border-transparent`}>{o.location === 'SEOUL' ? '서울' : o.location === 'DAECHEON' ? '대천' : '베트남'}</span></td>
+                      <td className="px-4 md:px-6 py-3 md:py-4 text-center"><span className={`inline-block px-2 md:px-3 py-0.5 md:py-1 rounded-full text-[9px] md:text-[10px] font-bold border ${colors.bg} ${colors.text} border-transparent`}>{getLocationLabel(o.location)}</span></td>
                       <td className="px-4 md:px-6 py-3 md:py-4 text-center text-[10px] md:text-xs font-bold text-slate-600 uppercase tracking-tighter">{o.authorId}</td>
-                      <td className="px-4 md:px-6 py-3 md:py-4 text-center"><span className={`inline-block px-2 py-0.5 rounded text-[8px] md:text-[9px] font-black tracking-tighter uppercase ${(o.status || '').includes('(완료)') ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}`}>{o.status}</span></td>
-                      <td className="px-4 md:px-6 py-3 md:py-4 text-right"><div className="flex justify-end items-center gap-3"><span className="text-[10px] font-bold text-blue-600 hidden md:inline opacity-0 group-hover:opacity-100 transition-opacity">{sub === OrderSubCategory.REJECTED ? '편집하기 →' : '보기 →'}</span>{isMaster && (<button onClick={(e) => { e.stopPropagation(); setDeletingFileId(o.id); }} className="p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"><svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg></button>)}</div></td>
+                      <td className="px-4 md:px-6 py-3 md:py-4 text-center"><span className={`inline-block px-2 py-0.5 rounded text-[8px] md:text-[9px] font-black tracking-tighter uppercase ${(o.status || '').includes('(완료)') ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}`}>{getOrderSubLabel(o.status)}</span></td>
+                      <td className="px-4 md:px-6 py-3 md:py-4 text-right"><div className="flex justify-end items-center gap-3"><span className="text-[10px] font-bold text-blue-600 hidden md:inline opacity-0 group-hover:opacity-100 transition-opacity">{sub === OrderSubCategory.REJECTED ? (isEn ? 'Edit →' : '편집하기 →') : (isEn ? 'View →' : '보기 →')}</span>{isMaster && (<button onClick={(e) => { e.stopPropagation(); setDeletingFileId(o.id); }} className="p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"><svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg></button>)}</div></td>
                     </tr>
                   );
                 })}
@@ -1720,17 +1741,17 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
         
         {totalPages > 1 && (
           <div className="flex justify-center items-center gap-4 mt-8 no-print pb-10">
-            <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="px-4 py-2 bg-white border border-slate-300 rounded-xl font-bold text-slate-700 disabled:opacity-30 hover:bg-slate-50 transition-all shadow-sm">이전</button>
+            <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="px-4 py-2 bg-white border border-slate-300 rounded-xl font-bold text-slate-700 disabled:opacity-30 hover:bg-slate-50 transition-all shadow-sm">{isEn ? 'Prev' : '이전'}</button>
             <div className="flex gap-2">
               {Array.from({ length: totalPages }, (_, i) => i + 1).map(pageNum => (
                 <button key={pageNum} onClick={() => setCurrentPage(pageNum)} className={`w-10 h-10 rounded-xl font-black transition-all ${currentPage === pageNum ? 'bg-blue-600 text-white shadow-lg shadow-blue-200' : 'bg-white border border-slate-200 text-slate-400 hover:bg-slate-50'}`}>{pageNum}</button>
               ))}
             </div>
-            <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} className="px-4 py-2 bg-white border border-slate-300 rounded-xl font-bold text-slate-700 disabled:opacity-30 hover:bg-slate-50 transition-all shadow-sm">다음</button>
+            <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} className="px-4 py-2 bg-white border border-slate-300 rounded-xl font-bold text-slate-700 disabled:opacity-30 hover:bg-slate-50 transition-all shadow-sm">{isEn ? 'Next' : '다음'}</button>
           </div>
         )}
 
-        {deletingFileId && <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[200] flex items-center justify-center p-4"><div className="bg-white rounded-3xl p-6 md:p-8 max-w-sm w-full shadow-2xl"><h3 className="text-lg md:text-xl font-black text-slate-900 mb-4 text-center">파일 영구 삭제</h3><p className="text-slate-600 mb-8 leading-relaxed text-center text-sm">삭제된 데이터는 복구할 수 없습니다.</p><div className="flex gap-4"><button onClick={() => setDeletingFileId(null)} className="flex-1 py-3 bg-slate-100 text-slate-600 rounded-xl font-bold">취소</button><button onClick={() => handleFileDelete(deletingFileId)} className="flex-1 py-3 bg-red-600 text-white rounded-xl font-bold">삭제</button></div></div></div>}
+        {deletingFileId && <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[200] flex items-center justify-center p-4"><div className="bg-white rounded-3xl p-6 md:p-8 max-w-sm w-full shadow-2xl"><h3 className="text-lg md:text-xl font-black text-slate-900 mb-4 text-center">{isEn ? 'Delete Document' : '파일 영구 삭제'}</h3><p className="text-slate-600 mb-8 leading-relaxed text-center text-sm">{isEn ? 'Deleted items cannot be restored after permanent removal.' : '삭제된 데이터는 복구할 수 없습니다.'}</p><div className="flex gap-4"><button onClick={() => setDeletingFileId(null)} className="flex-1 py-3 bg-slate-100 text-slate-600 rounded-xl font-bold">{isEn ? 'Cancel' : '취소'}</button><button onClick={() => handleFileDelete(deletingFileId)} className="flex-1 py-3 bg-red-600 text-white rounded-xl font-bold">{isEn ? 'Delete' : '삭제'}</button></div></div></div>}
       </div>
     );
   }
@@ -1739,7 +1760,7 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
     <div className="py-4 md:py-8 landscape:py-2 bg-slate-200 min-h-screen">
       <div className="max-w-[1400px] mx-auto mb-4 md:mb-6 landscape:mb-2 flex flex-col md:flex-row justify-between items-start md:items-center px-4 no-print gap-4">
         <div className="flex gap-2">
-          <button onClick={() => setActiveOrder(null)} className="bg-white px-4 md:px-6 py-2.5 md:py-3 rounded-xl font-bold shadow-lg hover:bg-slate-50 border border-slate-300 transition-all flex items-center gap-2 text-sm">← 닫기</button>
+          <button onClick={() => setActiveOrder(null)} className="bg-white px-4 md:px-6 py-2.5 md:py-3 rounded-xl font-bold shadow-lg hover:bg-slate-50 border border-slate-300 transition-all flex items-center gap-2 text-sm">{isEn ? '← Close' : '← 닫기'}</button>
           <button onClick={handleUndo} disabled={undoStack.length === 0} className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-black text-xs shadow-xl transition-all ${undoStack.length > 0 ? 'bg-slate-700 text-white hover:bg-slate-900' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}`}>Undo ({undoStack.length})</button>
         </div>
         {selection && !activeOrder?.stamps.final && (
@@ -1753,8 +1774,8 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
             >
               Cell Tools
             </span>
-            <button onClick={handleMerge} className="px-3 py-1.5 bg-blue-600 text-white rounded-lg text-xs font-bold hover:bg-blue-700 shadow-sm transition-all whitespace-nowrap">셀 병합</button>
-            <button onClick={handleUnmerge} className="px-3 py-1.5 bg-slate-100 text-slate-600 rounded-lg text-xs font-bold hover:bg-slate-200 shadow-sm transition-all whitespace-nowrap">병합 해제</button>
+            <button onClick={handleMerge} className="px-3 py-1.5 bg-blue-600 text-white rounded-lg text-xs font-bold hover:bg-blue-700 shadow-sm transition-all whitespace-nowrap">{isEn ? 'Merge Cells' : '셀 병합'}</button>
+            <button onClick={handleUnmerge} className="px-3 py-1.5 bg-slate-100 text-slate-600 rounded-lg text-xs font-bold hover:bg-slate-200 shadow-sm transition-all whitespace-nowrap">{isEn ? 'Unmerge' : '병합 해제'}</button>
             <div className="h-6 w-[1px] bg-slate-200 mx-1"></div>
             <div className="flex bg-slate-100 p-1 rounded-lg">
               <button onClick={() => handleAlign('left')} className="p-1.5 hover:bg-white rounded transition-all"><svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M3 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 5a1 1 0 011-1h6a1 1 0 110 2H4a1 1 0 01-1-1zm0 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z" clipRule="evenodd" /></svg></button>
@@ -1764,22 +1785,22 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
             <div className="h-6 w-[1px] bg-slate-200 mx-1"></div>
             <div className="flex bg-slate-100 p-1 rounded-lg gap-1">
               <select value={activeBorderStyle} onChange={(e) => setActiveBorderStyle(e.target.value)} className="text-[10px] font-bold bg-white border border-slate-200 rounded px-1 outline-none">
-                <option value="solid">실선</option>
-                <option value="dotted">점선</option>
-                <option value="none">선없음</option>
+                <option value="solid">{isEn ? 'Solid' : '실선'}</option>
+                <option value="dotted">{isEn ? 'Dotted' : '점선'}</option>
+                <option value="none">{isEn ? 'None' : '선없음'}</option>
               </select>
-              <button onClick={() => handleBorderApply('outer', activeBorderStyle)} className="px-2 py-1 bg-white hover:bg-blue-50 text-[10px] font-bold border border-slate-200 rounded transition-all shadow-sm">외측</button>
-              <button onClick={() => handleBorderApply('inner', activeBorderStyle)} className="px-2 py-1 bg-white hover:bg-blue-50 text-[10px] font-bold border border-slate-200 rounded transition-all shadow-sm">내측</button>
+              <button onClick={() => handleBorderApply('outer', activeBorderStyle)} className="px-2 py-1 bg-white hover:bg-blue-50 text-[10px] font-bold border border-slate-200 rounded transition-all shadow-sm">{isEn ? 'Outer' : '외측'}</button>
+              <button onClick={() => handleBorderApply('inner', activeBorderStyle)} className="px-2 py-1 bg-white hover:bg-blue-50 text-[10px] font-bold border border-slate-200 rounded transition-all shadow-sm">{isEn ? 'Inner' : '내측'}</button>
             </div>
             <div className="h-6 w-[1px] bg-slate-200 mx-1"></div>
-            <button onClick={handleClearSelectionText} className="px-3 py-1.5 bg-red-50 text-red-600 rounded-lg text-xs font-bold hover:bg-red-600 hover:text-white transition-all whitespace-nowrap">전체 삭제</button>
+            <button onClick={handleClearSelectionText} className="px-3 py-1.5 bg-red-50 text-red-600 rounded-lg text-xs font-bold hover:bg-red-600 hover:text-white transition-all whitespace-nowrap">{isEn ? 'Clear All' : '전체 삭제'}</button>
             <button onClick={() => setSelection(null)} className="p-1 text-slate-400 hover:text-slate-900 ml-2"><svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M6 18L18 6M6 6l12 12"/></svg></button>
           </div>
         )}
         <div className="flex flex-wrap gap-2 md:gap-3 w-full md:w-auto">
-          {(activeOrder.status === OrderSubCategory.APPROVED_VIETNAM || activeOrder.location === 'VIETNAM' || (sub || '').includes('(완료)')) && <button onClick={handleTranslateToVietnam} disabled={isTranslating} className={`flex-1 md:flex-none px-4 md:px-6 py-2.5 md:py-3 rounded-xl font-black shadow-lg flex items-center justify-center gap-2 transition-all text-[10px] md:text-xs ${isVietnameseLabels ? 'bg-amber-500 text-white hover:bg-amber-600' : 'bg-white text-slate-700 border border-slate-300 hover:bg-slate-50'}`}>{isTranslating ? '...' : (isVietnameseLabels ? '한글' : 'VIET')}</button>}
-          {activeOrder.status === OrderSubCategory.PENDING && <button onClick={() => { setRejectingOrder(activeOrder); setRejectReasonText(''); }} className="flex-1 md:flex-none px-4 md:px-6 py-2.5 md:py-3 bg-red-100 text-red-600 rounded-xl font-bold hover:bg-red-600 hover:text-white border border-red-200 transition-all text-[10px] md:text-xs">반송</button>}
-          <button onClick={handlePrint} className="flex-1 md:flex-none bg-blue-600 text-white px-4 md:px-8 py-2.5 md:py-3 rounded-xl font-black shadow-lg hover:bg-blue-700 flex items-center justify-center gap-2 transition-all text-[10px] md:text-xs">PDF 저장 / 인쇄</button>
+          {(activeOrder.status === OrderSubCategory.APPROVED_VIETNAM || activeOrder.location === 'VIETNAM' || (sub || '').includes('(완료)')) && <button onClick={handleTranslateToVietnam} disabled={isTranslating} className={`flex-1 md:flex-none px-4 md:px-6 py-2.5 md:py-3 rounded-xl font-black shadow-lg flex items-center justify-center gap-2 transition-all text-[10px] md:text-xs ${isVietnameseLabels ? 'bg-amber-500 text-white hover:bg-amber-600' : 'bg-white text-slate-700 border border-slate-300 hover:bg-slate-50'}`}>{isTranslating ? '...' : (isVietnameseLabels ? (isEn ? 'Original' : '한글') : 'VIET')}</button>}
+          {activeOrder.status === OrderSubCategory.PENDING && <button onClick={() => { setRejectingOrder(activeOrder); setRejectReasonText(''); }} className="flex-1 md:flex-none px-4 md:px-6 py-2.5 md:py-3 bg-red-100 text-red-600 rounded-xl font-bold hover:bg-red-600 hover:text-white border border-red-200 transition-all text-[10px] md:text-xs">{isEn ? 'Reject' : '반송'}</button>}
+          <button onClick={handlePrint} className="flex-1 md:flex-none bg-blue-600 text-white px-4 md:px-8 py-2.5 md:py-3 rounded-xl font-black shadow-lg hover:bg-blue-700 flex items-center justify-center gap-2 transition-all text-[10px] md:text-xs">{isEn ? 'Save PDF / Print' : 'PDF 저장 / 인쇄'}</button>
         </div>
       </div>
       <div className="print-area overflow-x-auto">
@@ -1791,22 +1812,23 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
           selection={selection} setSelection={setSelection} handleCellMouseDown={handleCellMouseDown} handleCellMouseEnter={handleCellMouseEnter} 
           merges={merges} aligns={aligns} borders={borders} handlePaste={handlePaste} takeSnapshot={takeSnapshot}
           handleInsertRow={handleInsertRow} handleDeleteTableRow={handleDeleteTableRow}
+          isEn={isEn}
         />
       </div>
       {rejectingOrder && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[200] flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl p-8 max-w-md w-full shadow-2xl animate-in zoom-in duration-300">
-            <h3 className="text-2xl font-black text-slate-900 mb-4">반송 사유 입력</h3>
-            <p className="text-slate-500 text-sm mb-6 font-medium">결재권자에게 전달할 반송 사유를 상세히 입력해 주세요.</p>
+            <h3 className="text-2xl font-black text-slate-900 mb-4">{isEn ? 'Enter Rejection Reason' : '반송 사유 입력'}</h3>
+            <p className="text-slate-500 text-sm mb-6 font-medium">{isEn ? 'Please describe the reason for rejecting this order.' : '결재권자에게 전달할 반송 사유를 상세히 입력해 주세요.'}</p>
             <textarea 
               value={rejectReasonText} 
               onChange={(e) => setRejectReasonText(e.target.value)} 
-              placeholder="여기에 사유를 입력하십시오..." 
+              placeholder={isEn ? 'Enter reason here...' : '여기에 사유를 입력하십시오...'} 
               className="w-full h-40 p-4 bg-slate-50 border border-slate-200 rounded-2xl outline-none focus:ring-2 focus:ring-red-500 font-bold mb-8"
             />
             <div className="flex gap-4">
-              <button onClick={() => { setRejectingOrder(null); setRejectReasonText(''); }} className="flex-1 py-4 bg-slate-100 text-slate-600 rounded-xl font-black transition-all">취소</button>
-              <button onClick={handleRejectAction} className="flex-1 py-4 bg-red-600 text-white rounded-xl font-black transition-all shadow-lg hover:bg-red-700">반송 처리</button>
+              <button onClick={() => { setRejectingOrder(null); setRejectReasonText(''); }} className="flex-1 py-4 bg-slate-100 text-slate-600 rounded-xl font-black transition-all">{isEn ? 'Cancel' : '취소'}</button>
+              <button onClick={handleRejectAction} className="flex-1 py-4 bg-red-600 text-white rounded-xl font-black transition-all shadow-lg hover:bg-red-700">{isEn ? 'Confirm Reject' : '반송 처리'}</button>
             </div>
           </div>
         </div>
@@ -1814,11 +1836,11 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
       {rowToDelete && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[200] flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl p-6 md:p-8 max-w-sm w-full shadow-2xl animate-in zoom-in duration-300">
-            <h3 className="text-lg md:text-xl font-black text-red-600 mb-4 text-center">수정 확인</h3>
-            <p className="text-slate-600 mb-8 leading-relaxed text-center text-sm font-medium">해당 품목을 수정하시겠습니까?</p>
+            <h3 className="text-lg md:text-xl font-black text-red-600 mb-4 text-center">{isEn ? 'Confirm Modification' : '수정 확인'}</h3>
+            <p className="text-slate-600 mb-8 leading-relaxed text-center text-sm font-medium">{isEn ? 'Do you want to modify this item row?' : '해당 품목을 수정하시겠습니까?'}</p>
             <div className="flex gap-4">
-              <button onClick={() => setRowToDelete(null)} className="flex-1 py-3 bg-slate-100 text-slate-600 rounded-xl font-bold hover:bg-slate-200 transition-all">취소</button>
-              <button onClick={() => executeRowDelete(rowToDelete.order, rowToDelete.rowId, rowToDelete.index)} className="flex-1 py-3 bg-red-600 text-white rounded-xl font-bold hover:bg-red-700 transition-all shadow-lg shadow-red-100">수정</button>
+              <button onClick={() => setRowToDelete(null)} className="flex-1 py-3 bg-slate-100 text-slate-600 rounded-xl font-bold hover:bg-slate-200 transition-all">{isEn ? 'Cancel' : '취소'}</button>
+              <button onClick={() => executeRowDelete(rowToDelete.order, rowToDelete.rowId, rowToDelete.index)} className="flex-1 py-3 bg-red-600 text-white rounded-xl font-bold hover:bg-red-700 transition-all shadow-lg shadow-red-100">{isEn ? 'Modify' : '수정'}</button>
             </div>
           </div>
         </div>

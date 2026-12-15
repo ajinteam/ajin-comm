@@ -166,6 +166,7 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const itemsPerPage = 10;
   const isMaster = currentUser.loginId === 'AJ5200';
+  const isEn = !!currentUser.englishMode;
   const remarksRef = useRef<HTMLTextAreaElement>(null);
   
   const getInitialFormData = (type: 'COMMERCIAL' | 'NON-COMMERCIAL' | 'SAMPLE' | 'PROFORMA' = 'COMMERCIAL'): Partial<NationalInvoiceItem> => {
@@ -947,7 +948,7 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
   };
 
   const handleSyncPackingFromInvoice = () => {
-    if (!window.confirm('인보이스에 작성된 내용(ADDRESS, 상품명, 수량)으로 패킹리스트를 동기화하시겠습니까? (패킹리스트의 기존 행 구성이 인보이스와 동일하게 정렬됩니다)')) {
+    if (!window.confirm(isEn ? 'Sync Packing List with the current Invoice items (ADDRESS, description, quantity)? (Existing Packing List rows will be aligned to match the Invoice.)' : '인보이스에 작성된 내용(ADDRESS, 상품명, 수량)으로 패킹리스트를 동기화하시겠습니까? (패킹리스트의 기존 행 구성이 인보이스와 동일하게 정렬됩니다)')) {
       return;
     }
     setFormData(prev => {
@@ -1224,7 +1225,7 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
   };
 
   const getUserInitials = (userIdOrInitials: string | undefined): string => {
-    if (!userIdOrInitials) return '작성자';
+    if (!userIdOrInitials) return isEn ? 'Author' : '작성자';
     const trimmed = userIdOrInitials.trim();
     
     try {
@@ -1425,7 +1426,9 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
       : [newItem, ...items];
       
     saveItems(newItems, newItem);
-    alert(`${status === NationalInvoiceSubCategory.TEMPORARY ? '임시저장' : '작성완료'} 되었습니다.`);
+    alert(isEn
+      ? `${status === NationalInvoiceSubCategory.TEMPORARY ? 'Saved as draft.' : 'Completed and saved.'}`
+      : `${status === NationalInvoiceSubCategory.TEMPORARY ? '임시저장' : '작성완료'} 되었습니다.`);
     setView({ type: 'NATIONAL_INVOICE', sub: status });
   };
 
@@ -1437,18 +1440,18 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
       (itemToDelete.authorId || '').toUpperCase() === (currentUser.loginId || '').toUpperCase()
     );
     if (!isMaster && !isAuthor) {
-      alert('삭제 권한이 없습니다.');
+      alert(isEn ? 'You do not have permission to delete.' : '삭제 권한이 없습니다.');
       return;
     }
 
-    if (!confirm('정말로 삭제하시겠습니까? 삭제된 문서는 휴지통으로 이동합니다.')) return;
+    if (!confirm(isEn ? 'Are you sure you want to delete this document? It will be moved to Trash.' : '정말로 삭제하시겠습니까? 삭제된 문서는 휴지통으로 이동합니다.')) return;
 
     try {
       await deleteSingleDoc('nationalinvoice', id, itemToDelete);
       const updated = items.filter(it => it.id !== id);
       saveItems(updated);
       setDeletingId(null);
-      alert('삭제되어 휴지통으로 이동했습니다.');
+      alert(isEn ? 'Moved to Trash.' : '삭제되어 휴지통으로 이동했습니다.');
     } catch (e) {
       console.error('[Delete Failed]', e);
     }
@@ -2709,20 +2712,20 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
           <div>
             <h2 className="text-3xl font-black text-slate-900">{NATIONAL_INVOICE_LABELS[sub] || sub}</h2>
             <div className="flex items-center gap-4 mt-2">
-              <p className="text-slate-500 text-sm">총 {filtered.length}건</p>
+              <p className="text-slate-500 text-sm">{isEn ? `Total ${filtered.length}` : `총 ${filtered.length}건`}</p>
               <div className="h-4 w-[1px] bg-slate-300"></div>
               <div className="flex bg-slate-200 p-1 rounded-lg">
                 <button 
                   onClick={() => setViewMode('ICON')}
                   className={`px-3 py-1 rounded-md text-[10px] font-bold transition-all ${viewMode === 'ICON' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
                 >
-                  아이콘
+                  {isEn ? 'Grid' : '아이콘'}
                 </button>
                 <button 
                   onClick={() => setViewMode('LIST')}
                   className={`px-3 py-1 rounded-md text-[10px] font-bold transition-all ${viewMode === 'LIST' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
                 >
-                  리스트
+                  {isEn ? 'List' : '리스트'}
                 </button>
               </div>
             </div>
@@ -2731,7 +2734,7 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
           <div className="relative w-full md:max-w-md">
             <input 
               type="text" 
-              placeholder="품명, 모델명(KPN-), #도번(#211409), 수신처 검색..." 
+              placeholder={isEn ? 'Search item, model (KPN-), #drawing (#211409), consignee...' : '품명, 모델명(KPN-), #도번(#211409), 수신처 검색...'} 
               className="w-full pl-4 pr-10 py-2.5 rounded-2xl border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none text-sm font-medium bg-white shadow-sm transition-all"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
@@ -2740,7 +2743,7 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
               <button
                 onClick={() => setSearchTerm('')}
                 className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 rounded-full hover:bg-slate-100 transition-colors"
-                title="검색어 지우기"
+                title={isEn ? 'Clear search' : '검색어 지우기'}
               >
                 <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
@@ -2756,7 +2759,7 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
 
         {filtered.length === 0 ? (
           <div className="bg-white p-12 rounded-3xl border border-slate-200 text-center">
-            <p className="text-slate-400 font-medium">일치하는 인보이스 데이터가 없습니다.</p>
+            <p className="text-slate-400 font-medium">{isEn ? 'No matching invoice records found.' : '일치하는 인보이스 데이터가 없습니다.'}</p>
           </div>
         ) : viewMode === 'ICON' ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -2797,8 +2800,8 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
                         <span className={`text-[9px] px-1.5 py-0.5 rounded uppercase tracking-wider shrink-0 ${consigneeTheme.badge}`}>
                           ADDRESS
                         </span>
-                        <span className={`text-xs truncate ${consigneeTheme.text}`} title={addressSummary || '미입력'}>
-                          {addressSummary || <span className="text-slate-400 font-normal italic">미입력</span>}
+                        <span className={`text-xs truncate ${consigneeTheme.text}`} title={addressSummary || (isEn ? 'N/A' : '미입력')}>
+                          {addressSummary || <span className="text-slate-400 font-normal italic">{isEn ? 'N/A' : '미입력'}</span>}
                         </span>
                       </div>
 
@@ -2808,7 +2811,7 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
                           <div className="flex items-center justify-between text-[10px] font-black text-amber-900">
                             <span className="flex items-center gap-1">
                               <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-                              검색 일치 부품 ({matchedItems.length}건)
+                              {isEn ? `Matched Parts (${matchedItems.length})` : `검색 일치 부품 (${matchedItems.length}건)`}
                             </span>
                           </div>
                           <div className="space-y-1 max-h-24 overflow-y-auto pr-0.5">
@@ -2825,7 +2828,7 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
                             ))}
                             {matchedItems.length > 3 && (
                               <div className="text-[9px] text-center font-bold text-amber-700 pt-0.5">
-                                + 외 {matchedItems.length - 3}건 더 있음
+                                {isEn ? `+ ${matchedItems.length - 3} more` : `+ 외 ${matchedItems.length - 3}건 더 있음`}
                               </div>
                             )}
                           </div>
@@ -2841,15 +2844,15 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
                       
                       {/* 작성자 및 최종 수정자 이니셜 표시 영역 */}
                       <div className="flex flex-col items-end gap-1">
-                        <div className="flex items-center gap-1.5" title={`작성자: ${authorInitials}`}>
-                          <span className="text-[9px] font-bold text-slate-400">작성</span>
+                        <div className="flex items-center gap-1.5" title={isEn ? `Author: ${authorInitials}` : `작성자: ${authorInitials}`}>
+                          <span className="text-[9px] font-bold text-slate-400">{isEn ? 'By' : '작성'}</span>
                           <div className="w-5 h-5 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-200">
                             <span className="text-[8px] font-black">{authorInitials.slice(0, 2)}</span>
                           </div>
                           <span className="text-[10px] font-black text-slate-700 uppercase tracking-tight">{authorInitials}</span>
                         </div>
                         {finalModifier && (
-                          <div className="flex items-center gap-1" title={`${item.modifiedByInitials ? '최종 수정자' : '작성 완료자'}: ${finalModifier}`}>
+                          <div className="flex items-center gap-1" title={isEn ? `${item.modifiedByInitials ? 'Modified by' : 'Completed by'}: ${finalModifier}` : `${item.modifiedByInitials ? '최종 수정자' : '작성 완료자'}: ${finalModifier}`}>
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                             <span className="text-[9px] font-black text-emerald-600 uppercase tracking-tight">
                               {finalModifier} {item.modifiedByInitials ? '(MOD)' : '(DONE)'}
@@ -2880,12 +2883,12 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
             <table className="w-full text-left border-collapse min-w-[850px]">
               <thead>
                 <tr className="bg-slate-50/50 border-b border-slate-100">
-                  <th className="px-6 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">날짜</th>
+                  <th className="px-6 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">{isEn ? 'Date' : '날짜'}</th>
                   <th className="px-6 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">Invoice No</th>
                   <th className="px-6 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">Consignee</th>
-                  <th className="px-6 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">ADDRESS (모델명)</th>
-                  <th className="px-6 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">금액</th>
-                  <th className="px-6 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest text-right">작성자 / 상태</th>
+                  <th className="px-6 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">{isEn ? 'ADDRESS (Model)' : 'ADDRESS (모델명)'}</th>
+                  <th className="px-6 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">{isEn ? 'Amount' : '금액'}</th>
+                  <th className="px-6 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest text-right">{isEn ? 'Author / Status' : '작성자 / 상태'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-50">
@@ -2918,8 +2921,8 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
                         <div className="flex flex-col gap-1 max-w-[280px]">
                           <div className="flex items-center gap-1.5">
                             <span className={`text-[8px] px-1 py-0.5 rounded uppercase shrink-0 ${consigneeTheme.badge}`}>ADDRESS</span>
-                            <span className={`text-xs truncate ${consigneeTheme.text}`} title={addressSummary || '미입력'}>
-                              {addressSummary || <span className="text-slate-400 italic font-normal">미입력</span>}
+                            <span className={`text-xs truncate ${consigneeTheme.text}`} title={addressSummary || (isEn ? 'N/A' : '미입력')}>
+                              {addressSummary || <span className="text-slate-400 italic font-normal">{isEn ? 'N/A' : '미입력'}</span>}
                             </span>
                           </div>
                           {matchedItems.length > 0 && (
@@ -2938,7 +2941,7 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
                         <div className="flex items-center justify-end gap-3">
                           <div className="flex flex-col items-end gap-0.5">
                             <div className="flex items-center gap-1.5">
-                              <span className="text-[9px] font-bold text-slate-400">작성</span>
+                              <span className="text-[9px] font-bold text-slate-400">{isEn ? 'By' : '작성'}</span>
                               <span className="text-[10px] font-black text-slate-700 uppercase tracking-tight">{authorInitials}</span>
                               <div className="w-5 h-5 rounded bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-200">
                                 <span className="text-[8px] font-black">{authorInitials.slice(0, 2)}</span>
@@ -2947,7 +2950,7 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
                             {finalModifier && (
                               <div className="flex items-center gap-1 mt-0.5">
                                 <span className="text-[9px] font-black text-emerald-600 uppercase tracking-tight">
-                                  {finalModifier} {item.modifiedByInitials ? '(수정)' : '(완료)'}
+                                  {finalModifier} {item.modifiedByInitials ? (isEn ? '(MOD)' : '(수정)') : (isEn ? '(DONE)' : '(완료)')}
                                 </span>
                                 <span className="w-1 h-1 rounded-full bg-emerald-400" />
                               </div>
@@ -2994,11 +2997,11 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
         {deletingId && (
           <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[500] flex items-center justify-center p-4">
             <div className="bg-white rounded-3xl p-6 md:p-8 max-w-sm w-full shadow-2xl animate-in zoom-in duration-300">
-              <h3 className="text-lg md:text-xl font-black text-slate-900 mb-4 text-center">문서 영구 삭제</h3>
-              <p className="text-slate-600 mb-8 leading-relaxed text-center text-sm font-medium">삭제된 데이터는 복구할 수 없습니다.<br/>정말 삭제하시겠습니까?</p>
+              <h3 className="text-lg md:text-xl font-black text-slate-900 mb-4 text-center">{isEn ? 'Delete Document Permanently' : '문서 영구 삭제'}</h3>
+              <p className="text-slate-600 mb-8 leading-relaxed text-center text-sm font-medium">{isEn ? <>Deleted data cannot be recovered.<br/>Are you sure you want to delete?</> : <>삭제된 데이터는 복구할 수 없습니다.<br/>정말 삭제하시겠습니까?</>}</p>
               <div className="flex gap-4">
-                <button onClick={() => setDeletingId(null)} className="flex-1 py-3 bg-slate-100 text-slate-600 rounded-xl font-bold hover:bg-slate-200 transition-all">취소</button>
-                <button onClick={() => handleDeleteDocument(deletingId)} className="flex-1 py-3 bg-red-600 text-white rounded-xl font-bold hover:bg-red-700 transition-all shadow-lg shadow-red-100">삭제</button>
+                <button onClick={() => setDeletingId(null)} className="flex-1 py-3 bg-slate-100 text-slate-600 rounded-xl font-bold hover:bg-slate-200 transition-all">{isEn ? 'Cancel' : '취소'}</button>
+                <button onClick={() => handleDeleteDocument(deletingId)} className="flex-1 py-3 bg-red-600 text-white rounded-xl font-bold hover:bg-red-700 transition-all shadow-lg shadow-red-100">{isEn ? 'Delete' : '삭제'}</button>
               </div>
             </div>
           </div>
@@ -3042,7 +3045,7 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
             onClick={() => setView({ type: 'NATIONAL_INVOICE', sub: editId ? (normalizeSub(formData.status || NationalInvoiceSubCategory.COMPLETED) as NationalInvoiceSubCategory) : NationalInvoiceSubCategory.COMPLETED })}
             className="flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 text-slate-600 rounded-xl font-bold text-sm hover:bg-slate-50 transition-all shadow-sm"
           >
-            ← 닫기
+            {isEn ? '← Close' : '← 닫기'}
           </button>
           <div className="flex items-center gap-3">
             <select 
@@ -3186,15 +3189,15 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
             className={`px-3 py-1.5 bg-white border border-slate-200 text-slate-700 rounded-xl font-bold text-xs md:text-sm transition-colors flex items-center gap-1.5 ${historyIndex <= 0 ? 'opacity-30 cursor-not-allowed' : 'hover:bg-slate-50'}`}
           >
             <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" /></svg>
-            되돌리기 (Undo)
+            {isEn ? 'Undo' : '되돌리기 (Undo)'}
           </button>
           <button onClick={handlePrint} className="px-3 py-1.5 bg-white border border-slate-200 text-slate-700 rounded-xl font-bold text-xs md:text-sm hover:bg-slate-50 transition-colors flex items-center gap-1.5">
             <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" /></svg>
-            인쇄 / PDF
+            {isEn ? 'Print / PDF' : '인쇄 / PDF'}
           </button>
           <button onClick={handleExportExcel} className="px-3 py-1.5 bg-white border border-slate-200 text-emerald-700 rounded-xl font-bold text-xs md:text-sm hover:bg-slate-50 transition-colors flex items-center gap-1.5">
             <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
-            엑셀 내보내기
+            {isEn ? 'Export Excel' : '엑셀 내보내기'}
           </button>
           <button 
             onClick={() => {
@@ -3205,18 +3208,18 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
               });
             }} 
             className="px-3.5 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 rounded-xl font-black text-xs md:text-sm transition-all flex items-center gap-1.5 shadow-xs"
-            title="이 인보이스의 패킹리스트로 카톤 박스 라벨을 생성/인쇄합니다"
+            title={isEn ? 'Create / print carton box labels from this packing list' : '이 인보이스의 패킹리스트로 카톤 박스 라벨을 생성/인쇄합니다'}
           >
             <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
             </svg>
-            패킹 라벨
+            {isEn ? 'Packing Label' : '패킹 라벨'}
           </button>
-          <button onClick={() => { setEditingEntity({ type: 'SHIPPER' }); setIsEntityModalOpen(true); }} className="px-3 py-1.5 bg-slate-100 text-slate-700 rounded-xl font-bold text-xs md:text-sm hover:bg-slate-200 transition-colors">보관함 관리</button>
+          <button onClick={() => { setEditingEntity({ type: 'SHIPPER' }); setIsEntityModalOpen(true); }} className="px-3 py-1.5 bg-slate-100 text-slate-700 rounded-xl font-bold text-xs md:text-sm hover:bg-slate-200 transition-colors">{isEn ? 'Manage Directory' : '보관함 관리'}</button>
           {normalizeSub(formData.status || '') !== normalizeSub(NationalInvoiceSubCategory.COMPLETED) && (
-            <button onClick={() => handleSave(NationalInvoiceSubCategory.TEMPORARY)} className="px-3 py-1.5 bg-amber-500 text-white rounded-xl font-bold text-xs md:text-sm shadow-lg shadow-amber-500/20">임시저장</button>
+            <button onClick={() => handleSave(NationalInvoiceSubCategory.TEMPORARY)} className="px-3 py-1.5 bg-amber-500 text-white rounded-xl font-bold text-xs md:text-sm shadow-lg shadow-amber-500/20">{isEn ? 'Save Draft' : '임시저장'}</button>
           )}
-          <button onClick={() => handleSave(NationalInvoiceSubCategory.COMPLETED)} className="px-5 py-1.5 bg-blue-600 text-white rounded-xl font-bold text-xs md:text-sm shadow-lg shadow-blue-500/20">작성완료</button>
+          <button onClick={() => handleSave(NationalInvoiceSubCategory.COMPLETED)} className="px-5 py-1.5 bg-blue-600 text-white rounded-xl font-bold text-xs md:text-sm shadow-lg shadow-blue-500/20">{isEn ? 'Complete' : '작성완료'}</button>
         </div>
       </div>
 
@@ -3262,7 +3265,7 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
         if (ent) handleEntitySelect(ent);
       }}
     >
-      <option value="">보관함에서 선택</option>
+      <option value="">{isEn ? 'Select from Directory' : '보관함에서 선택'}</option>
       {entities.filter(e => e.type === 'SHIPPER').map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
     </select>
   </div>
@@ -3339,7 +3342,7 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
                     if (ent) handleEntitySelect(ent);
                   }}
                 >
-                  <option value="">보관함에서 선택</option>
+                  <option value="">{isEn ? 'Select from Directory' : '보관함에서 선택'}</option>
                   {entities.filter(e => e.type === 'CONSIGNEE').map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
                 </select>
               </div>
@@ -3400,7 +3403,7 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
               <div className="flex justify-between items-center mb-1">
                 <label className="invoice-label mb-0">SHIPMENT METHOD</label>
                 <select className="text-[8px] bg-slate-50 border border-slate-200 rounded px-1 no-print" value={formData.vesselFlight || ''} onChange={(e) => setFormData(prev => ({ ...prev, vesselFlight: e.target.value }))}>
-                  <option value="">선택</option>
+                  <option value="">{isEn ? 'Select' : '선택'}</option>
                   <option value="FEDEX">FEDEX</option>
                   <option value="DHL">DHL</option>
                   <option value="UPS">UPS</option>
@@ -3414,7 +3417,7 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
               <div className="flex justify-between items-center mb-1">
                 <label className="invoice-label mb-0">FROM</label>
                 <select className="text-[8px] bg-slate-50 border border-slate-200 rounded px-1 no-print" value={formData.from || ''} onChange={(e) => setFormData(prev => ({ ...prev, from: e.target.value }))}>
-                  <option value="">선택</option>
+                  <option value="">{isEn ? 'Select' : '선택'}</option>
                   <option value="SEOUL, KOREA">SEOUL, KOREA</option>
                   <option value="HANOI, VIETNAM">HANOI, VIETNAM</option>
                   <option value="VINH PHUC, VIETNAM">VINH PHUC, VIETNAM</option>
@@ -3433,7 +3436,7 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
                   value="" 
                   onChange={(e) => setFormData(prev => ({ ...prev, deliveryTerms: e.target.value }))}
                 >
-                  <option value="">옵션 선택</option>
+                  <option value="">{isEn ? 'Select Option' : '옵션 선택'}</option>
                   <option value={"NO COMMERCIAL VALUE (FREE OF CHARGE)\nNO PAYMENT REQUIRED (FOR CUSTOMS PURPOSES ONLY)"}>1. NO COMMERCIAL VALUE (FREE OF CHARGE / CUSTOMS ONLY)</option>
                   <option value={"PROCESSING TOY TRAIN PARTS\nCIF HANOI & NO COMMERCIAL VALUE"}>2. PROCESSING TOY TRAIN PARTS (CIF HANOI...)</option>
                   <option value={"EX. FACTORY & T/T BASE\nWITHIN 2 WEEKS AFTER RECEIT OF B/L DATE"}>3. EX. FACTORY & T/T BASE (WITHIN 2 WEEKS...)</option>
@@ -3458,7 +3461,7 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
               <div className="flex justify-between items-center mb-1">
                 <label className="invoice-label mb-0">TO</label>
                 <select className="text-[8px] bg-slate-50 border border-slate-200 rounded px-1 no-print" value={formData.to || ''} onChange={(e) => setFormData(prev => ({ ...prev, to: e.target.value }))}>
-                  <option value="">선택</option>
+                  <option value="">{isEn ? 'Select' : '선택'}</option>
                   <option value="TOKYO, JAPAN">TOKYO, JAPAN</option>
                   <option value="OSAKA, JAPAN">OSAKA, JAPAN</option>
                   <option value="SEOUL, KOREA">SEOUL, KOREA</option>
@@ -3492,9 +3495,9 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
                         });
                       }}
                     >
-                      <option value="">옵션 선택</option>
-                      <option value="TOMY">1. TOMY 마크</option>
-                      <option value="LEMKE">2. LEMKE 마크</option>
+                      <option value="">{isEn ? 'Select Mark' : '옵션 선택'}</option>
+                      <option value="TOMY">{isEn ? '1. TOMY Mark' : '1. TOMY 마크'}</option>
+                      <option value="LEMKE">{isEn ? '2. LEMKE Mark' : '2. LEMKE 마크'}</option>
                     </select>
                   </div>
                 </th>
@@ -3744,20 +3747,20 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
           <div className="flex gap-4 mt-2 no-print">
             <button onClick={() => handleAddRow('ITEM')} className="text-xs font-bold text-blue-600 hover:underline flex items-center gap-1">
               <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M12 4v16m8-8H4" /></svg>
-              품목 추가
+              {isEn ? 'Add Item' : '품목 추가'}
             </button>
             <button onClick={() => handleAddRow('HEADER')} className="text-xs font-bold text-emerald-600 hover:underline flex items-center gap-1">
               <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M12 4v16m8-8H4" /></svg>
-              구분(Header) 추가
+              {isEn ? 'Add Header' : '구분(Header) 추가'}
             </button>
             <button onClick={() => handleAddRow('TOTAL')} className="text-xs font-bold text-amber-600 hover:underline flex items-center gap-1">
               <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M12 4v16m8-8H4" /></svg>
-              소계(Total) 추가
+              {isEn ? 'Add Subtotal' : '소계(Total) 추가'}
             </button>
             {selectedRowId && (
               <button onClick={() => handleRemoveRow(selectedRowId)} className="text-xs font-bold text-rose-600 hover:underline flex items-center gap-1">
                 <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M20 12H4" /></svg>
-                행 삭제 (-)
+                {isEn ? 'Delete Row (-)' : '행 삭제 (-)'}
               </button>
             )}
           </div>
@@ -3771,7 +3774,7 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
                 <button 
                   onClick={() => setFormData(prev => ({ ...prev, showTrackingNo: false }))} 
                   className="absolute right-0 top-0 mt-1 mr-1 p-1 bg-rose-50 text-rose-600 rounded opacity-0 group-hover:opacity-100 transition-opacity no-print"
-                  title="Tracking No 삭제"
+                  title={isEn ? 'Remove Tracking No' : 'Tracking No 삭제'}
                 >
                   <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
                 </button>
@@ -3782,7 +3785,7 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
                   onClick={() => setFormData(prev => ({ ...prev, showTrackingNo: true }))} 
                   className="text-xs font-bold text-blue-600 bg-blue-50 px-3 py-1 rounded hover:bg-blue-100"
                 >
-                  + TRACKING NO 복구
+                  {isEn ? '+ Restore TRACKING NO' : '+ TRACKING NO 복구'}
                 </button>
               </div>
             )}
@@ -3804,7 +3807,7 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
                 <button 
                   onClick={() => setFormData(prev => ({ ...prev, showRemarks: false }))} 
                   className="absolute right-0 top-0 mt-1 mr-1 p-1 bg-rose-50 text-rose-600 rounded opacity-0 group-hover:opacity-100 transition-opacity no-print"
-                  title="Remarks 삭제"
+                  title={isEn ? 'Remove Remarks' : 'Remarks 삭제'}
                 >
                   <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
                 </button>
@@ -3815,7 +3818,7 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
                   onClick={() => setFormData(prev => ({ ...prev, showRemarks: true }))} 
                   className="text-xs font-bold text-blue-600 bg-blue-50 px-3 py-1 rounded hover:bg-blue-100"
                 >
-                  + REMARKS 복구
+                  {isEn ? '+ Restore REMARKS' : '+ REMARKS 복구'}
                 </button>
               </div>
             )}
@@ -3851,7 +3854,7 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
                     if (ent) handleEntitySelect(ent);
                   }}
                 >
-                  <option value="">보관함에서 선택</option>
+                  <option value="">{isEn ? 'Select from Directory' : '보관함에서 선택'}</option>
                   {entities.filter(e => e.type === 'SIGNATURE').map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
                 </select>
               </div>
@@ -3875,9 +3878,9 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
               <button 
                 onClick={handleSyncPackingFromInvoice} 
                 className="text-[11px] font-bold text-slate-700 hover:text-blue-700 bg-slate-100 hover:bg-blue-50 border border-slate-300 hover:border-blue-300 px-3 py-1.5 rounded transition-all shadow-sm flex items-center gap-1.5"
-                title="인보이스에 작성된 품목 및 수량 데이터로 패킹리스트를 동기화합니다"
+                title={isEn ? 'Sync Packing List with the item and quantity data from the Invoice' : '인보이스에 작성된 품목 및 수량 데이터로 패킹리스트를 동기화합니다'}
               >
-                🔄 인보이스 데이터로 동기화
+                {isEn ? '🔄 Sync with Invoice Data' : '🔄 인보이스 데이터로 동기화'}
               </button>
             </div>
           </div>
@@ -4034,9 +4037,9 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
                         });
                       }}
                     >
-                      <option value="">옵션 선택</option>
-                      <option value="TOMY">1. TOMY 마크</option>
-                      <option value="LEMKE">2. LEMKE 마크</option>
+                      <option value="">{isEn ? 'Select Mark' : '옵션 선택'}</option>
+                      <option value="TOMY">{isEn ? '1. TOMY Mark' : '1. TOMY 마크'}</option>
+                      <option value="LEMKE">{isEn ? '2. LEMKE Mark' : '2. LEMKE 마크'}</option>
                     </select>
                   </div>
                 </th>
@@ -4235,20 +4238,20 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
           <div className="flex gap-4 mt-2 no-print">
             <button onClick={() => handleAddPackingRow('ITEM')} className="text-xs font-bold text-blue-600 hover:underline flex items-center gap-1">
               <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M12 4v16m8-8H4" /></svg>
-              품목 추가
+              {isEn ? 'Add Item' : '품목 추가'}
             </button>
             <button onClick={() => handleAddPackingRow('HEADER')} className="text-xs font-bold text-emerald-600 hover:underline flex items-center gap-1">
               <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M12 4v16m8-8H4" /></svg>
-              구분(Header) 추가
+              {isEn ? 'Add Header' : '구분(Header) 추가'}
             </button>
             <button onClick={() => handleAddPackingRow('TOTAL')} className="text-xs font-bold text-amber-600 hover:underline flex items-center gap-1">
               <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M12 4v16m8-8H4" /></svg>
-              소계(Total) 추가
+              {isEn ? 'Add Subtotal' : '소계(Total) 추가'}
             </button>
             {selectedPackingRowId && (
               <button onClick={() => handleRemovePackingRow(selectedPackingRowId)} className="text-xs font-bold text-rose-600 hover:underline flex items-center gap-1">
                 <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M20 12H4" /></svg>
-                행 삭제 (-)
+                {isEn ? 'Delete Row (-)' : '행 삭제 (-)'}
               </button>
             )}
           </div>
@@ -4273,7 +4276,7 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
                 <button 
                   onClick={() => setFormData(prev => ({ ...prev, showPlExtraRemarks: false }))} 
                   className="absolute right-0 top-0 mt-1 mr-1 p-1 bg-rose-50 text-rose-600 rounded opacity-0 group-hover:opacity-100 transition-opacity no-print"
-                  title="Extra Remarks 삭제"
+                  title={isEn ? 'Remove Extra Remarks' : 'Extra Remarks 삭제'}
                 >
                   <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
                 </button>
@@ -4284,7 +4287,7 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
                   onClick={() => setFormData(prev => ({ ...prev, showPlExtraRemarks: true }))} 
                   className="text-xs font-bold text-blue-600 bg-blue-50 px-3 py-1 rounded hover:bg-blue-100"
                 >
-                  + EXTRA REMARKS 복구
+                  {isEn ? '+ Restore EXTRA REMARKS' : '+ EXTRA REMARKS 복구'}
                 </button>
               </div>
             )}
@@ -4306,7 +4309,7 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
                 <button 
                   onClick={() => setFormData(prev => ({ ...prev, showPlRemarks: false }))} 
                   className="absolute right-0 top-0 mt-1 mr-1 p-1 bg-rose-50 text-rose-600 rounded opacity-0 group-hover:opacity-100 transition-opacity no-print"
-                  title="Packing Remarks 삭제"
+                  title={isEn ? 'Remove Packing Remarks' : 'Packing Remarks 삭제'}
                 >
                   <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
                 </button>
@@ -4317,7 +4320,7 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
                   onClick={() => setFormData(prev => ({ ...prev, showPlRemarks: true }))} 
                   className="text-xs font-bold text-blue-600 bg-blue-50 px-3 py-1 rounded hover:bg-blue-100"
                 >
-                  + PACKING REMARKS 복구
+                  {isEn ? '+ Restore PACKING REMARKS' : '+ PACKING REMARKS 복구'}
                 </button>
               </div>
             )}
@@ -4339,7 +4342,7 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
                     if (ent) handleEntitySelect(ent);
                   }}
                 >
-                  <option value="">보관함에서 선택</option>
+                  <option value="">{isEn ? 'Select from Directory' : '보관함에서 선택'}</option>
                   {entities.filter(e => e.type === 'SIGNATURE').map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
                 </select>
               </div>
@@ -4395,7 +4398,7 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
           <div className="bg-white rounded-[2rem] w-full max-w-2xl max-h-[80vh] overflow-hidden flex flex-col shadow-2xl">
             <div className="p-8 border-b border-slate-100 flex justify-between items-center">
-              <h2 className="text-2xl font-black text-slate-900">보관함 관리</h2>
+              <h2 className="text-2xl font-black text-slate-900">{isEn ? 'Directory Management' : '보관함 관리'}</h2>
               <button onClick={() => setIsEntityModalOpen(false)} className="p-2 text-slate-400 hover:text-slate-900 transition-colors">
                 <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
               </button>
@@ -4403,10 +4406,10 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
             
             <div className="flex-1 overflow-y-auto p-8 space-y-8 custom-scrollbar">
               <div className="bg-slate-50 p-6 rounded-3xl border border-slate-200 space-y-4">
-                <h3 className="text-sm font-black text-slate-400 uppercase tracking-widest">새 항목 추가 / 수정</h3>
+                <h3 className="text-sm font-black text-slate-400 uppercase tracking-widest">{isEn ? 'Add / Edit Entry' : '새 항목 추가 / 수정'}</h3>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="col-span-2">
-                    <label className="block text-[10px] font-black text-slate-400 uppercase mb-1">구분</label>
+                    <label className="block text-[10px] font-black text-slate-400 uppercase mb-1">{isEn ? 'Category' : '구분'}</label>
                     <div className="flex gap-2">
                       {['SHIPPER', 'CONSIGNEE', 'SIGNATURE'].map(t => (
                         <button 
@@ -4420,15 +4423,15 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
                     </div>
                   </div>
                   <div>
-                    <label className="block text-[10px] font-black text-slate-400 uppercase mb-1">이름 / 업체명</label>
+                    <label className="block text-[10px] font-black text-slate-400 uppercase mb-1">{isEn ? 'Name / Company' : '이름 / 업체명'}</label>
                     <input className="w-full px-4 py-2 bg-white border border-slate-200 rounded-xl text-sm font-bold" value={editingEntity?.name || ''} onChange={(e) => setEditingEntity(prev => ({ ...prev, name: e.target.value }))} />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-black text-slate-400 uppercase mb-1">{editingEntity?.type === 'SIGNATURE' ? '서명' : 'ID CODE / 추가정보'}</label>
+                    <label className="block text-[10px] font-black text-slate-400 uppercase mb-1">{editingEntity?.type === 'SIGNATURE' ? (isEn ? 'Signature' : '서명') : (isEn ? 'ID CODE / Extra Info' : 'ID CODE / 추가정보')}</label>
                     <input className="w-full px-4 py-2 bg-white border border-slate-200 rounded-xl text-sm font-bold" value={editingEntity?.extra || ''} onChange={(e) => setEditingEntity(prev => ({ ...prev, extra: e.target.value }))} />
                   </div>
                   <div className="col-span-2">
-                    <label className="block text-[10px] font-black text-slate-400 uppercase mb-1">{editingEntity?.type === 'SIGNATURE' ? 'BY 직함' : '주소 / 상세내용'}</label>
+                    <label className="block text-[10px] font-black text-slate-400 uppercase mb-1">{editingEntity?.type === 'SIGNATURE' ? (isEn ? 'Signed Title' : 'BY 직함') : (isEn ? 'Address / Details' : '주소 / 상세내용')}</label>
                     <textarea className="w-full px-4 py-2 bg-white border border-slate-200 rounded-xl text-sm font-bold min-h-[80px]" value={editingEntity?.content || ''} onChange={(e) => setEditingEntity(prev => ({ ...prev, content: e.target.value }))} />
                   </div>
                   {editingEntity?.type === 'CONSIGNEE' && (
@@ -4449,13 +4452,13 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
                   )}
                 </div>
                 <div className="flex justify-end gap-2 pt-2">
-                  {editingEntity && <button onClick={() => setEditingEntity(null)} className="px-4 py-2 text-slate-400 font-bold text-xs uppercase">취소</button>}
-                  <button onClick={handleAddEntity} className="px-6 py-2 bg-slate-900 text-white rounded-xl font-bold text-xs uppercase tracking-widest shadow-lg shadow-slate-900/10">저장</button>
+                  {editingEntity && <button onClick={() => setEditingEntity(null)} className="px-4 py-2 text-slate-400 font-bold text-xs uppercase">{isEn ? 'Cancel' : '취소'}</button>}
+                  <button onClick={handleAddEntity} className="px-6 py-2 bg-slate-900 text-white rounded-xl font-bold text-xs uppercase tracking-widest shadow-lg shadow-slate-900/10">{isEn ? 'Save' : '저장'}</button>
                 </div>
               </div>
 
               <div className="space-y-4">
-                <h3 className="text-sm font-black text-slate-400 uppercase tracking-widest">저장된 항목</h3>
+                <h3 className="text-sm font-black text-slate-400 uppercase tracking-widest">{isEn ? 'Saved Entries' : '저장된 항목'}</h3>
                 <div className="space-y-2">
                   {entities.map(ent => (
                     <div key={ent.id} className="bg-white p-4 rounded-2xl border border-slate-100 flex justify-between items-center group">

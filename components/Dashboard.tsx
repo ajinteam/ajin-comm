@@ -21,6 +21,7 @@ interface DashboardProps {
 
 const Dashboard: React.FC<DashboardProps> = ({ user, setView, dataVersion }) => {
   const isMaster = user.loginId === 'AJ5200';
+  const isEn = !!user.englishMode;
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [newNotice, setNewNotice] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -247,7 +248,7 @@ const Dashboard: React.FC<DashboardProps> = ({ user, setView, dataVersion }) => 
   };
 
   const handleDeleteNotice = async (id: string) => {
-    if (!confirm('정말 삭제하시겠습니까?')) return;
+    if (!confirm(isEn ? 'Are you sure you want to delete this notice?' : '정말 삭제하시겠습니까?')) return;
     await deleteRecipient(`notice-${id}`);
     saveNotices(announcements.filter(n => n.id !== id));
   };
@@ -267,7 +268,7 @@ const Dashboard: React.FC<DashboardProps> = ({ user, setView, dataVersion }) => 
         <p className="text-slate-400 text-[9px] md:text-xs landscape:text-[8px] font-bold uppercase tracking-wider mb-1">{title}</p>
         <div className="flex items-end justify-between">
           <p className={`text-lg md:text-2xl landscape:text-base font-black text-slate-900 ${count > 0 ? 'animate-blink' : ''}`}>
-            {count} <span className="text-xs md:sm landscape:text-[10px] font-medium text-slate-400">건</span>
+            {count} <span className="text-xs md:sm landscape:text-[10px] font-medium text-slate-400">{isEn ? 'docs' : '건'}</span>
           </p>
           <div className={`w-7 h-7 md:w-8 md:h-8 landscape:w-6 landscape:h-6 rounded-lg bg-${colorClass}-50 flex items-center justify-center group-hover:bg-${colorClass}-500 transition-colors`}>
             <svg xmlns="http://www.w3.org/2000/svg" className={`h-3.5 w-3.5 md:h-4 md:w-4 landscape:h-3 landscape:w-3 text-${colorClass}-600 group-hover:text-white`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -295,7 +296,7 @@ const Dashboard: React.FC<DashboardProps> = ({ user, setView, dataVersion }) => 
     <div className="space-y-4 md:space-y-12 animate-in fade-in duration-700">
       <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4 mb-4 md:mb-10">
         <div className="space-y-1 shrink-0">
-          <h2 className="text-xl md:text-4xl font-black text-slate-900 tracking-tight">대시보드</h2>
+          <h2 className="text-xl md:text-4xl font-black text-slate-900 tracking-tight">{isEn ? 'Dashboard' : '대시보드'}</h2>
           <p className="text-slate-500 text-[9px] md:text-sm font-medium uppercase tracking-wider">System Status & Announcements</p>
         </div>
 
@@ -311,11 +312,11 @@ const Dashboard: React.FC<DashboardProps> = ({ user, setView, dataVersion }) => 
                       <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-600"></span>
                     </span>
                     <span className="text-xs md:text-sm font-black text-slate-800">
-                      내 결재 대기 문서 : <span className="text-sm md:text-base font-black text-rose-600">총 {myApprovals.total}건</span>
+                      {isEn ? 'My Pending Approvals :' : '내 결재 대기 문서 :'} <span className="text-sm md:text-base font-black text-rose-600">{isEn ? `${myApprovals.total} Total` : `총 ${myApprovals.total}건`}</span>
                     </span>
                   </div>
                   <p className="text-[10px] md:text-xs text-slate-500 font-bold mt-0.5 ml-4.5">
-                    승인이 필요한 문서 대기 중 - 클릭하여 이동
+                    {isEn ? 'Documents awaiting your approval — click to review' : '승인이 필요한 문서 대기 중 - 클릭하여 이동'}
                   </p>
                 </div>
 
@@ -325,9 +326,9 @@ const Dashboard: React.FC<DashboardProps> = ({ user, setView, dataVersion }) => 
                     <button 
                       onClick={() => setView({ type: 'INJECTION_ORDER_MAIN', sub: InjectionOrderSubCategory.PENDING })}
                       className="px-2.5 py-1 bg-orange-600 hover:bg-orange-700 active:scale-95 text-white rounded-lg text-[11px] md:text-xs font-black shadow-sm transition-all flex items-center gap-1 cursor-pointer"
-                      title="사출 발주서 결재대기로 이동"
+                      title={isEn ? 'Go to Injection PO Pending' : '사출 발주서 결재대기로 이동'}
                     >
-                      <span>사출 발주서 {myApprovals.injection}건</span>
+                      <span>{isEn ? `Injection PO (${myApprovals.injection})` : `사출 발주서 ${myApprovals.injection}건`}</span>
                       <span className="text-[9px] opacity-90">→</span>
                     </button>
                   )}
@@ -335,9 +336,9 @@ const Dashboard: React.FC<DashboardProps> = ({ user, setView, dataVersion }) => 
                     <button 
                       onClick={() => setView({ type: 'ORDER', sub: OrderSubCategory.PENDING })}
                       className="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white rounded-lg text-[11px] md:text-xs font-black shadow-sm transition-all flex items-center gap-1 cursor-pointer"
-                      title="주문서 결재대기로 이동"
+                      title={isEn ? 'Go to Order Pending' : '주문서 결재대기로 이동'}
                     >
-                      <span>주문서 {myApprovals.order}건</span>
+                      <span>{isEn ? `Orders (${myApprovals.order})` : `주문서 ${myApprovals.order}건`}</span>
                       <span className="text-[9px] opacity-90">→</span>
                     </button>
                   )}
@@ -345,9 +346,9 @@ const Dashboard: React.FC<DashboardProps> = ({ user, setView, dataVersion }) => 
                     <button 
                       onClick={() => setView({ type: 'PURCHASE', sub: PurchaseOrderSubCategory.PENDING })}
                       className="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 active:scale-95 text-white rounded-lg text-[11px] md:text-xs font-black shadow-sm transition-all flex items-center gap-1 cursor-pointer"
-                      title="발주서 결재대기로 이동"
+                      title={isEn ? 'Go to PO Pending' : '발주서 결재대기로 이동'}
                     >
-                      <span>발주서 {myApprovals.purchase}건</span>
+                      <span>{isEn ? `PO (${myApprovals.purchase})` : `발주서 ${myApprovals.purchase}건`}</span>
                       <span className="text-[9px] opacity-90">→</span>
                     </button>
                   )}
@@ -355,9 +356,9 @@ const Dashboard: React.FC<DashboardProps> = ({ user, setView, dataVersion }) => 
                     <button 
                       onClick={() => setView({ type: 'VIETNAM', sub: VietnamSubCategory.PENDING })}
                       className="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white rounded-lg text-[11px] md:text-xs font-black shadow-sm transition-all flex items-center gap-1 cursor-pointer"
-                      title="VN 베트남 결재대기로 이동"
+                      title={isEn ? 'Go to VN Pending' : 'VN 베트남 결재대기로 이동'}
                     >
-                      <span>VN 베트남 {myApprovals.vietnam}건</span>
+                      <span>{isEn ? `VN (${myApprovals.vietnam})` : `VN 베트남 ${myApprovals.vietnam}건`}</span>
                       <span className="text-[9px] opacity-90">→</span>
                     </button>
                   )}
@@ -378,38 +379,38 @@ const Dashboard: React.FC<DashboardProps> = ({ user, setView, dataVersion }) => 
 
       <div className="space-y-6 md:space-y-12">
         {/* 사출발주서 섹션 */}
-        <CategorySection title="사출발주서 현황" mainCat={MainCategory.INJECTION_ORDER_MAIN}>
-          <StatCard title="사출 결재대기" count={counts.injection.pending} colorClass="orange" statusLabel={InjectionOrderSubCategory.PENDING} onClick={() => setView({ type: 'INJECTION_ORDER_MAIN', sub: InjectionOrderSubCategory.PENDING })} />
-          <StatCard title="사출 결재반송" count={counts.injection.rejected} colorClass="rose" statusLabel={InjectionOrderSubCategory.REJECTED} onClick={() => setView({ type: 'INJECTION_ORDER_MAIN', sub: InjectionOrderSubCategory.REJECTED })} />
-          <StatCard title="사출 결재완료" count={counts.injection.approved} colorClass="amber" statusLabel={InjectionOrderSubCategory.APPROVED} onClick={() => setView({ type: 'INJECTION_ORDER_MAIN', sub: InjectionOrderSubCategory.APPROVED })} />
+        <CategorySection title={isEn ? 'Injection Purchase Orders' : '사출발주서 현황'} mainCat={MainCategory.INJECTION_ORDER_MAIN}>
+          <StatCard title={isEn ? 'Injection Pending' : '사출 결재대기'} count={counts.injection.pending} colorClass="orange" statusLabel={InjectionOrderSubCategory.PENDING} onClick={() => setView({ type: 'INJECTION_ORDER_MAIN', sub: InjectionOrderSubCategory.PENDING })} />
+          <StatCard title={isEn ? 'Injection Rejected' : '사출 결재반송'} count={counts.injection.rejected} colorClass="rose" statusLabel={InjectionOrderSubCategory.REJECTED} onClick={() => setView({ type: 'INJECTION_ORDER_MAIN', sub: InjectionOrderSubCategory.REJECTED })} />
+          <StatCard title={isEn ? 'Injection Approved' : '사출 결재완료'} count={counts.injection.approved} colorClass="amber" statusLabel={InjectionOrderSubCategory.APPROVED} onClick={() => setView({ type: 'INJECTION_ORDER_MAIN', sub: InjectionOrderSubCategory.APPROVED })} />
         </CategorySection>
 
         {/* 주문서 섹션 */}
-        <CategorySection title="주문서 현황" mainCat={MainCategory.ORDER}>
-          <StatCard title="결재대기" count={counts.order.pending} colorClass="blue" statusLabel={OrderSubCategory.PENDING} onClick={() => setView({ type: 'ORDER', sub: OrderSubCategory.PENDING })} />
-          <StatCard title="결재반송" count={counts.order.rejected} colorClass="red" statusLabel={OrderSubCategory.REJECTED} onClick={() => setView({ type: 'ORDER', sub: OrderSubCategory.REJECTED })} />
-          <StatCard title="결재완료" count={counts.order.approved} colorClass="indigo" statusLabel={OrderSubCategory.APPROVED} onClick={() => setView({ type: 'ORDER', sub: OrderSubCategory.APPROVED })} />
+        <CategorySection title={isEn ? 'Internal Orders' : '주문서 현황'} mainCat={MainCategory.ORDER}>
+          <StatCard title={isEn ? 'Pending' : '결재대기'} count={counts.order.pending} colorClass="blue" statusLabel={OrderSubCategory.PENDING} onClick={() => setView({ type: 'ORDER', sub: OrderSubCategory.PENDING })} />
+          <StatCard title={isEn ? 'Rejected' : '결재반송'} count={counts.order.rejected} colorClass="red" statusLabel={OrderSubCategory.REJECTED} onClick={() => setView({ type: 'ORDER', sub: OrderSubCategory.REJECTED })} />
+          <StatCard title={isEn ? 'Approved' : '결재완료'} count={counts.order.approved} colorClass="indigo" statusLabel={OrderSubCategory.APPROVED} onClick={() => setView({ type: 'ORDER', sub: OrderSubCategory.APPROVED })} />
         </CategorySection>
 
         {/* 송장 섹션 */}
-        <CategorySection title="송장 현황" mainCat={MainCategory.INVOICE}>
-          <StatCard title="서울" count={counts.invoice.seoul} colorClass="blue" statusLabel={InvoiceSubCategory.SEOUL} onClick={() => setView({ type: 'INVOICE', sub: InvoiceSubCategory.COMPLETED })} />
-          <StatCard title="대천" count={counts.invoice.daechon} colorClass="emerald" statusLabel={InvoiceSubCategory.DAECHEON} onClick={() => setView({ type: 'INVOICE', sub: InvoiceSubCategory.COMPLETED })} />
-          <StatCard title="베트남" count={counts.invoice.vietnam} colorClass="amber" statusLabel={InvoiceSubCategory.VIETNAM} onClick={() => setView({ type: 'INVOICE', sub: InvoiceSubCategory.COMPLETED })} />
+        <CategorySection title={isEn ? 'Delivery Invoices' : '송장 현황'} mainCat={MainCategory.INVOICE}>
+          <StatCard title={isEn ? 'Seoul' : '서울'} count={counts.invoice.seoul} colorClass="blue" statusLabel={InvoiceSubCategory.SEOUL} onClick={() => setView({ type: 'INVOICE', sub: InvoiceSubCategory.COMPLETED })} />
+          <StatCard title={isEn ? 'Daecheon' : '대천'} count={counts.invoice.daechon} colorClass="emerald" statusLabel={InvoiceSubCategory.DAECHEON} onClick={() => setView({ type: 'INVOICE', sub: InvoiceSubCategory.COMPLETED })} />
+          <StatCard title={isEn ? 'Vietnam' : '베트남'} count={counts.invoice.vietnam} colorClass="amber" statusLabel={InvoiceSubCategory.VIETNAM} onClick={() => setView({ type: 'INVOICE', sub: InvoiceSubCategory.COMPLETED })} />
         </CategorySection>
 
         {/* 발주서 섹션 */}
-        <CategorySection title="발주서 현황" mainCat={MainCategory.PURCHASE}>
-          <StatCard title="PO 결재대기" count={counts.purchase.pending} colorClass="amber" statusLabel={PurchaseOrderSubCategory.PENDING} onClick={() => setView({ type: 'PURCHASE', sub: PurchaseOrderSubCategory.PENDING })} />
-          <StatCard title="PO 결재반송" count={counts.purchase.rejected} colorClass="orange" statusLabel={PurchaseOrderSubCategory.REJECTED} onClick={() => setView({ type: 'PURCHASE', sub: PurchaseOrderSubCategory.REJECTED })} />
-          <StatCard title="PO 결재완료" count={counts.purchase.approved} colorClass="indigo" statusLabel={PurchaseOrderSubCategory.APPROVED} onClick={() => setView({ type: 'PURCHASE', sub: PurchaseOrderSubCategory.APPROVED })} />
+        <CategorySection title={isEn ? 'External Purchase Orders' : '발주서 현황'} mainCat={MainCategory.PURCHASE}>
+          <StatCard title={isEn ? 'PO Pending' : 'PO 결재대기'} count={counts.purchase.pending} colorClass="amber" statusLabel={PurchaseOrderSubCategory.PENDING} onClick={() => setView({ type: 'PURCHASE', sub: PurchaseOrderSubCategory.PENDING })} />
+          <StatCard title={isEn ? 'PO Rejected' : 'PO 결재반송'} count={counts.purchase.rejected} colorClass="orange" statusLabel={PurchaseOrderSubCategory.REJECTED} onClick={() => setView({ type: 'PURCHASE', sub: PurchaseOrderSubCategory.REJECTED })} />
+          <StatCard title={isEn ? 'PO Approved' : 'PO 결재완료'} count={counts.purchase.approved} colorClass="indigo" statusLabel={PurchaseOrderSubCategory.APPROVED} onClick={() => setView({ type: 'PURCHASE', sub: PurchaseOrderSubCategory.APPROVED })} />
         </CategorySection>
 
         {/* VN베트남 섹션 */}
-        <CategorySection title="VN베트남 현황" mainCat={MainCategory.VIETNAM}>
-          <StatCard title="VN 결재대기" count={counts.vietnam.pending} colorClass="indigo" statusLabel={VietnamSubCategory.PENDING} onClick={() => setView({ type: 'VIETNAM', sub: VietnamSubCategory.PENDING })} />
-          <StatCard title="VN 결재반송" count={counts.vietnam.rejected} colorClass="rose" statusLabel={VietnamSubCategory.REJECTED} onClick={() => setView({ type: 'VIETNAM', sub: VietnamSubCategory.REJECTED })} />
-          <StatCard title="VN 결재완료" count={counts.vietnam.completed} colorClass="violet" statusLabel={VietnamSubCategory.COMPLETED_ROOT} onClick={() => setView({ type: 'VIETNAM', sub: VietnamSubCategory.COMPLETED_ROOT })} />
+        <CategorySection title={isEn ? 'VN Vietnam Status' : 'VN베트남 현황'} mainCat={MainCategory.VIETNAM}>
+          <StatCard title={isEn ? 'VN Pending' : 'VN 결재대기'} count={counts.vietnam.pending} colorClass="indigo" statusLabel={VietnamSubCategory.PENDING} onClick={() => setView({ type: 'VIETNAM', sub: VietnamSubCategory.PENDING })} />
+          <StatCard title={isEn ? 'VN Rejected' : 'VN 결재반송'} count={counts.vietnam.rejected} colorClass="rose" statusLabel={VietnamSubCategory.REJECTED} onClick={() => setView({ type: 'VIETNAM', sub: VietnamSubCategory.REJECTED })} />
+          <StatCard title={isEn ? 'VN Completed' : 'VN 결재완료'} count={counts.vietnam.completed} colorClass="violet" statusLabel={VietnamSubCategory.COMPLETED_ROOT} onClick={() => setView({ type: 'VIETNAM', sub: VietnamSubCategory.COMPLETED_ROOT })} />
         </CategorySection>
       </div>
 
@@ -417,7 +418,7 @@ const Dashboard: React.FC<DashboardProps> = ({ user, setView, dataVersion }) => 
         <div className="flex justify-between items-center mb-8">
           <h3 className="text-xl font-black flex items-center gap-3">
             <div className="w-2 h-6 bg-slate-900 rounded-full"></div>
-            공지 / 요청사항
+            {isEn ? 'Notices & Requests' : '공지 / 요청사항'}
           </h3>
         </div>
 
@@ -428,7 +429,7 @@ const Dashboard: React.FC<DashboardProps> = ({ user, setView, dataVersion }) => 
               type="text" 
               value={newNotice} 
               onChange={(e) => setNewNotice(e.target.value)}
-              placeholder="공지 또는 요청 내용을 입력해 주세요."
+              placeholder={isEn ? 'Enter a notice or request...' : '공지 또는 요청 내용을 입력해 주세요.'}
               className="flex-1 px-5 py-3 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
             />
             <div className="flex gap-2">
@@ -436,14 +437,14 @@ const Dashboard: React.FC<DashboardProps> = ({ user, setView, dataVersion }) => 
                 onClick={handleAddNotice}
                 className="flex-1 sm:flex-none px-8 py-3 bg-slate-900 text-white rounded-xl font-bold hover:bg-blue-600 transition-all text-sm whitespace-nowrap"
               >
-                {editingId ? '수정' : '요청'}
+                {editingId ? (isEn ? 'Update' : '수정') : (isEn ? 'Post' : '요청')}
               </button>
               {editingId && (
                 <button 
                   onClick={() => { setEditingId(null); setNewNotice(''); }}
                   className="flex-1 sm:flex-none px-4 py-3 bg-slate-200 text-slate-600 rounded-xl font-bold text-sm"
                 >
-                  취소
+                  {isEn ? 'Cancel' : '취소'}
                 </button>
               )}
             </div>
@@ -452,7 +453,9 @@ const Dashboard: React.FC<DashboardProps> = ({ user, setView, dataVersion }) => 
 
         <ul className="space-y-2">
           {announcements.length === 0 ? (
-            <li className="py-12 text-center text-slate-400 font-medium italic">등록된 공지 / 요청사항이 없습니다.</li>
+            <li className="py-12 text-center text-slate-400 font-medium italic">
+              {isEn ? 'No notices or requests posted.' : '등록된 공지 / 요청사항이 없습니다.'}
+            </li>
           ) : (
             [...announcements]
               .sort((a, b) => {
@@ -475,8 +478,8 @@ const Dashboard: React.FC<DashboardProps> = ({ user, setView, dataVersion }) => 
                     {n.authorInitials && <span className="text-[10px] bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded font-black">{n.authorInitials}</span>}
                   </div>
                   <div className="flex gap-4 opacity-100 sm:opacity-0 group-hover:opacity-100 transition-opacity">
-                    <button onClick={() => startEdit(n)} className="text-[11px] font-black text-blue-600 hover:underline">수정</button>
-                    <button onClick={() => handleDeleteNotice(n.id)} className="text-[11px] font-black text-red-500 hover:underline">삭제</button>
+                    <button onClick={() => startEdit(n)} className="text-[11px] font-black text-blue-600 hover:underline">{isEn ? 'Edit' : '수정'}</button>
+                    <button onClick={() => handleDeleteNotice(n.id)} className="text-[11px] font-black text-red-500 hover:underline">{isEn ? 'Delete' : '삭제'}</button>
                   </div>
                 </div>
               </li>

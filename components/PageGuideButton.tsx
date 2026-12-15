@@ -29,6 +29,7 @@ interface GuideContent {
 interface PageGuideButtonProps {
   currentView: ViewState;
   userInitials: string;
+  englishMode?: boolean;
 }
 
 function getGuideContent(view: ViewState, isKo: boolean): GuideContent {
@@ -578,8 +579,8 @@ function getGuideContent(view: ViewState, isKo: boolean): GuideContent {
   }
 }
 
-export const PageGuideButton: React.FC<PageGuideButtonProps> = ({ currentView, userInitials }) => {
-  const isKo = /[가-힣]/.test(userInitials || '');
+export const PageGuideButton: React.FC<PageGuideButtonProps> = ({ currentView, userInitials, englishMode }) => {
+  const isKo = !englishMode && /[가-힣]/.test(userInitials || '');
   const [isPinned, setIsPinned] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);

@@ -108,6 +108,25 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
   const [filePage, setFilePage] = useState(1);
   const itemsPerPage = 10;
   const isMaster = currentUser.loginId === 'AJ5200';
+  const isEn = !!currentUser.englishMode;
+  const getSubLabel = (s: string) => {
+    if (!isEn) return s;
+    const map: Record<string, string> = {
+      [PurchaseOrderSubCategory.CREATE]: 'Create PO',
+      [PurchaseOrderSubCategory.PO1]: 'Injection PO',
+      [PurchaseOrderSubCategory.PO2]: 'Printing / General PO',
+      [PurchaseOrderSubCategory.PO3]: 'Metal Parts PO',
+      [PurchaseOrderSubCategory.PO1_TEMP]: 'Injection Drafts',
+      [PurchaseOrderSubCategory.PO2_TEMP]: 'Printing Drafts',
+      [PurchaseOrderSubCategory.PO3_TEMP]: 'Metal Drafts',
+      [PurchaseOrderSubCategory.PENDING]: 'PO Pending',
+      [PurchaseOrderSubCategory.APPROVED]: 'PO Approved',
+      [PurchaseOrderSubCategory.REJECTED]: 'PO Rejected',
+      [PurchaseOrderSubCategory.ARCHIVE]: 'Recipient Archive',
+      [PurchaseOrderSubCategory.UPLOAD]: 'File Upload'
+    };
+    return map[s] || s;
+  };
   const [viewMode, setViewMode] = useState<'ICON' | 'LIST'>('ICON');
   const [sortOrder, setSortOrder] = useState<'DESC' | 'ASC'>('DESC');
 
@@ -244,7 +263,7 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
     const fileList = Array.from(files) as File[];
     const nonPdfFiles = fileList.filter(f => f.type !== 'application/pdf');
     if (nonPdfFiles.length > 0) {
-      alert('PDF 파일만 업로드 가능합니다.');
+      alert(isEn ? 'Only PDF files can be uploaded.' : 'PDF 파일만 업로드 가능합니다.');
       return;
     }
 
@@ -289,11 +308,11 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
         }
       }
       
-      alert(supabase ? '파일 업로드가 완료되었습니다.' : '가상 저장소(LocalStorage)에 파일이 임시 저장되었습니다.');
+      alert(supabase ? (isEn ? 'File upload completed.' : '파일 업로드가 완료되었습니다.') : (isEn ? 'Files saved temporarily in LocalStorage.' : '가상 저장소(LocalStorage)에 파일이 임시 저장되었습니다.'));
       await fetchStorageFiles();
     } catch (err: any) {
       console.error('Upload error:', err);
-      alert(`업로드 중 오류가 발생했습니다: ${err.message || '알 수 없는 오류'}`);
+      alert(isEn ? `Upload error: ${err.message || 'Unknown error'}` : `업로드 중 오류가 발생했습니다: ${err.message || '알 수 없는 오류'}`);
     } finally {
       setIsUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -327,14 +346,14 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
       }
     } catch (err) {
       console.error('Download error:', err);
-      alert('다운로드 중 오류가 발생했습니다.');
+      alert(isEn ? 'An error occurred during download.' : '다운로드 중 오류가 발생했습니다.');
     }
   };
 
   const handleFileDeleteFromStorage = (file: StorageFile) => {
     setModal({
       type: 'DELETE_STORAGE_FILE',
-      message: `[${file.name.split('_').slice(1).join('_') || file.name}] 파일을 영구 삭제하시겠습니까?`,
+      message: isEn ? `Permanently delete [${file.name.split('_').slice(1).join('_') || file.name}]?` : `[${file.name.split('_').slice(1).join('_') || file.name}] 파일을 영구 삭제하시겠습니까?`,
       onConfirm: async () => {
         try {
           if (file.isMock) {
@@ -347,11 +366,11 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
               .remove([file.name]);
             if (error) throw error;
           }
-          alert('삭제되었습니다.');
+          alert(isEn ? 'Deleted.' : '삭제되었습니다.');
           fetchStorageFiles();
         } catch (err) {
           console.error('Delete error:', err);
-          alert('삭제 중 오류가 발생했습니다.');
+          alert(isEn ? 'An error occurred while deleting.' : '삭제 중 오류가 발생했습니다.');
         } finally {
           setModal(null);
         }
@@ -639,7 +658,7 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
 
   const handleDeleteMemo = async () => {
     if (!activeItem) return;
-    if (!window.confirm('작성된 메모를 삭제하시겠습니까?')) return;
+    if (!window.confirm(isEn ? 'Delete this memo?' : '작성된 메모를 삭제하시겠습니까?')) return;
     const updatedDoc: PurchaseOrderItem = {
       ...activeItem,
       archiveMemo: '',
@@ -852,7 +871,8 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
   const handlePo2Submit = (isTemp: boolean = false) => {
     if (!po2Title.trim()) {
       const currentItemType = editingItemId ? items.find(i => i.id === editingItemId)?.type : sub;
-      alert(`${currentItemType === PurchaseOrderSubCategory.PO3 || currentItemType === PurchaseOrderSubCategory.PO1 ? '기종' : '제목'}을 입력해야 작성을 완료할 수 있습니다.`);
+      const isModelType = currentItemType === PurchaseOrderSubCategory.PO3 || currentItemType === PurchaseOrderSubCategory.PO1;
+      alert(isEn ? `Please enter ${isModelType ? 'Model' : 'Title'} to complete.` : `${isModelType ? '기종' : '제목'}을 입력해야 작성을 완료할 수 있습니다.`);
       return;
     }
     
@@ -899,7 +919,7 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
         sendJandiNotification('KR_PO', 'REQUEST', `[${po2Recipient}] ${po2Title}`, '형춘', po2Date);
       }
       
-      alert(isTemp ? "임시 저장되었습니다." : "수정이 완료되어 설계 결재요청 되었습니다."); 
+      alert(isTemp ? (isEn ? 'Saved as draft.' : '임시 저장되었습니다.') : (isEn ? 'Updated and sent for design approval.' : '수정이 완료되어 설계 결재요청 되었습니다.')); 
       setEditingItemId(null); setOriginalRejectedItem(null);
     } else {
       const newItem: PurchaseOrderItem = {
@@ -914,7 +934,7 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
         sendJandiNotification('KR_PO', 'REQUEST', `[${po2Recipient}] ${po2Title}`, '형춘', po2Date);
       }
       
-      alert(isTemp ? "임시 저장되었습니다." : "작성이 완료되어 설계 결재요청 되었습니다.");
+      alert(isTemp ? (isEn ? 'Saved as draft.' : '임시 저장되었습니다.') : (isEn ? 'Completed and sent for design approval.' : '작성이 완료되어 설계 결재요청 되었습니다.'));
     }
     setView({ type: currentViewType, sub: targetStatus });
     setPo2Title(''); setPo2Recipient(''); setPo2TelFax(''); setPo2Reference(''); setPo2Rows([]); setPo1HeaderRows([]); setPo1Merges({}); setPo1Aligns({}); setPo1Weights({}); setPo1Borders({}); setUndoStack([]); setHideInjectionColumn(false);
@@ -1136,7 +1156,7 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
    */
   const confirmReject = () => {
     if (!itemToReject) return;
-    if (!rejectReasonText.trim()) { alert('반송 사유를 입력해 주세요.'); return; }
+    if (!rejectReasonText.trim()) { alert(isEn ? 'Please enter a rejection reason.' : '반송 사유를 입력해 주세요.'); return; }
     
     const targetItem = items.find(it => it.id === itemToReject);
     let updatedDoc: PurchaseOrderItem | undefined;
@@ -1183,7 +1203,7 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
         <div className="flex justify-between items-center p-6 bg-slate-900/50 border-b border-white/10">
           <h3 className="text-white font-black text-xl flex items-center gap-3">
             <div className="w-10 h-10 bg-red-500 rounded-xl flex items-center justify-center text-[10px] font-black">PDF</div>
-            도면 미리보기
+            {isEn ? 'Drawing Preview' : '도면 미리보기'}
           </h3>
           <button 
             onClick={() => setPreviewFileUrl(null)}
@@ -1202,7 +1222,7 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
           />
         </div>
         <div className="p-4 bg-slate-900/50 border-t border-white/10 flex justify-center">
-          <p className="text-slate-400 text-xs font-bold uppercase tracking-widest">ESC 키를 누르거나 닫기 버튼을 클릭하여 종료</p>
+          <p className="text-slate-400 text-xs font-bold uppercase tracking-widest">{isEn ? 'Press ESC or click Close to exit' : 'ESC 키를 누르거나 닫기 버튼을 클릭하여 종료'}</p>
         </div>
       </div>
     );
@@ -1214,11 +1234,11 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
   const handleApprove = (id: string, stampType: keyof PurchaseOrderItem['stamps']) => {
     const userInit = currentUser.initials.toLowerCase().trim();
     const isMaster = currentUser.loginId === 'AJ5200';
-    if (stampType === 'design' && !isMaster && userInit !== '형춘') { alert('설계 결재 권한이 없습니다. (형춘 전용)'); return; }
-    if (stampType === 'director' && !isMaster && userInit !== '무연') { alert('이사 결재 권한이 없습니다. (무연 전용)'); return; }
-    if (stampType === 'ceo' && !isMaster && userInit !== 'david') { alert('대표 결재 권한이 없습니다. (DAVID 전용)'); return; }
+    if (stampType === 'design' && !isMaster && userInit !== '형춘') { alert(isEn ? 'Design approval permission required. (형춘 only)' : '설계 결재 권한이 없습니다. (형춘 전용)'); return; }
+    if (stampType === 'director' && !isMaster && userInit !== '무연') { alert(isEn ? 'Director approval permission required. (무연 only)' : '이사 결재 권한이 없습니다. (무연 전용)'); return; }
+    if (stampType === 'ceo' && !isMaster && userInit !== 'david') { alert(isEn ? 'CEO approval permission required. (DAVID only)' : '대표 결재 권한이 없습니다. (DAVID 전용)'); return; }
     
-    if (!window.confirm('결재를 승인하시겠습니까?')) {
+    if (!window.confirm(isEn ? 'Approve this order?' : '결재를 승인하시겠습니까?')) {
       return;
     }
 
@@ -1261,9 +1281,9 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
     const updatedActive = updated.find(i => i.id === id);
     if (updatedActive) {
       if (updatedActive.status === PurchaseOrderSubCategory.APPROVED) {
-        alert(`최종 결재가 완료되어 PO 결재완료 목록으로 이동되었습니다.`);
+        alert(isEn ? 'Final approval completed. Moved to PO Approved.' : `최종 결재가 완료되어 PO 결재완료 목록으로 이동되었습니다.`);
       } else {
-        alert('결재 승인이 완료되었습니다.');
+        alert(isEn ? 'Approval completed.' : '결재 승인이 완료되었습니다.');
       }
       setActiveItem(null);
     }
@@ -1283,7 +1303,7 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
       return o;
     });
     saveItems(updatedOrders, updatedDoc); 
-    alert(`최종 보관 처리가 완료되어 수신처 보관함으로 이동되었습니다.`); 
+    alert(isEn ? 'Archived and moved to Recipient Archive.' : `최종 보관 처리가 완료되어 수신처 보관함으로 이동되었습니다.`); 
     setActiveItem(null); 
     setView({ type: 'PURCHASE', sub: PurchaseOrderSubCategory.ARCHIVE });
   };
@@ -1296,7 +1316,7 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
       senderPerson: item.senderPerson || (item.type === PurchaseOrderSubCategory.PO3 ? '이재성 010-6342-5656' : item.type === PurchaseOrderSubCategory.PO1 ? '김미숙 010-9252-1565' : '이상구 010-6212-6945'),
       rows: copiedRows, notes: item.notes || [], headerRows: item.headerRows || [], merges: item.merges || {}, aligns: item.aligns || {}, weights: item.weights || {}, borders: item.borders || {}, hideInjectionColumn: item.hideInjectionColumn || false
     };
-    localStorage.setItem('ajin_po_copy_buffer', JSON.stringify(copyData)); setView({ type: 'PURCHASE', sub: item.type as any }); setActiveItem(null); alert('발주서 내역이 신규 작성폼으로 복사되었습니다.');
+    localStorage.setItem('ajin_po_copy_buffer', JSON.stringify(copyData)); setView({ type: 'PURCHASE', sub: item.type as any }); setActiveItem(null); alert(isEn ? 'Order copied to new form.' : '발주서 내역이 신규 작성폼으로 복사되었습니다.');
   };
 
   const handleDeleteItemFromList = useCallback((id: string) => {
@@ -1317,7 +1337,7 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
 
     setModal({
       type: 'DELETE_FILE',
-      message: '해당 발주서 파일을 삭제하여 휴지통으로 보내시겠습니까?',
+      message: isEn ? 'Send this PO to Trash?' : '해당 발주서 파일을 삭제하여 휴지통으로 보내시겠습니까?',
       onConfirm: async () => {
         const tableName = itemToDelete?.code === 'INJECTION' ? 'Injection_Order' : 'purchase_orders';
         try {
@@ -1325,13 +1345,13 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
           const updated = items.filter(i => i.id !== id);
           saveItems(updated);
           setModal(null);
-          alert('발주서가 삭제되어 휴지통으로 이동했습니다.');
+          alert(isEn ? 'PO moved to Trash.' : '발주서가 삭제되어 휴지통으로 이동했습니다.');
         } catch (e) {
           console.error('[Delete Failed]', e);
         }
       }
     });
-  }, [isMaster, currentUser, items]);
+  }, [isMaster, currentUser, items, isEn]);
 
   const handlePrint = () => {
     const printContent = document.querySelector('.document-print-content')?.innerHTML;
@@ -1472,7 +1492,7 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
     
     setIsFileSelectorOpen(false);
     setTargetRowIdForFile(null);
-    alert('파일이 품명에 링크되었습니다.');
+    alert(isEn ? 'File linked to item.' : '파일이 품명에 링크되었습니다.');
   };
 
   if (sub === PurchaseOrderSubCategory.UPLOAD) {
@@ -1500,20 +1520,20 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
       <div className="space-y-6 text-left pb-12 animate-in fade-in duration-500">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div>
-            <h2 className="text-2xl md:text-3xl font-black text-black">PDF 파일 업로드 관리</h2>
+            <h2 className="text-2xl md:text-3xl font-black text-black">{isEn ? 'PDF File Upload Manager' : 'PDF 파일 업로드 관리'}</h2>
             <div className="flex items-center gap-4 mt-2">
-              <p className="text-slate-500 text-sm">총 {filteredFiles.length}건의 파일</p>
+              <p className="text-slate-500 text-sm">{isEn ? `Total ${filteredFiles.length} files` : `총 ${filteredFiles.length}건의 파일`}</p>
               <div className="h-4 w-[1px] bg-slate-200" />
               <div className="flex bg-slate-100 p-1 rounded-lg">
-                <button onClick={() => { setFileSortField('created_at'); setSortOrder(sortOrder === 'DESC' ? 'ASC' : 'DESC'); }} className={`px-3 py-1 rounded-md text-[10px] font-bold transition-all ${fileSortField === 'created_at' ? 'bg-white text-black shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>날짜 {fileSortField === 'created_at' && (sortOrder === 'DESC' ? '↓' : '↑')}</button>
-                <button onClick={() => { setFileSortField('name'); setSortOrder(sortOrder === 'DESC' ? 'ASC' : 'DESC'); }} className={`px-3 py-1 rounded-md text-[10px] font-bold transition-all ${fileSortField === 'name' ? 'bg-white text-black shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>이름 {fileSortField === 'name' && (sortOrder === 'DESC' ? '↓' : '↑')}</button>
-                <button onClick={() => { setFileSortField('size'); setSortOrder(sortOrder === 'DESC' ? 'ASC' : 'DESC'); }} className={`px-3 py-1 rounded-md text-[10px] font-bold transition-all ${fileSortField === 'size' ? 'bg-white text-black shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>용량 {fileSortField === 'size' && (sortOrder === 'DESC' ? '↓' : '↑')}</button>
+                <button onClick={() => { setFileSortField('created_at'); setSortOrder(sortOrder === 'DESC' ? 'ASC' : 'DESC'); }} className={`px-3 py-1 rounded-md text-[10px] font-bold transition-all ${fileSortField === 'created_at' ? 'bg-white text-black shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>{isEn ? 'Date' : '날짜'} {fileSortField === 'created_at' && (sortOrder === 'DESC' ? '↓' : '↑')}</button>
+                <button onClick={() => { setFileSortField('name'); setSortOrder(sortOrder === 'DESC' ? 'ASC' : 'DESC'); }} className={`px-3 py-1 rounded-md text-[10px] font-bold transition-all ${fileSortField === 'name' ? 'bg-white text-black shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>{isEn ? 'Name' : '이름'} {fileSortField === 'name' && (sortOrder === 'DESC' ? '↓' : '↑')}</button>
+                <button onClick={() => { setFileSortField('size'); setSortOrder(sortOrder === 'DESC' ? 'ASC' : 'DESC'); }} className={`px-3 py-1 rounded-md text-[10px] font-bold transition-all ${fileSortField === 'size' ? 'bg-white text-black shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>{isEn ? 'Size' : '용량'} {fileSortField === 'size' && (sortOrder === 'DESC' ? '↓' : '↑')}</button>
               </div>
             </div>
           </div>
           <div className="flex items-center gap-3 w-full md:w-auto">
             <div className="relative flex-1 md:w-64">
-              <input type="text" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="파일명 검색..." className="w-full px-5 py-2.5 rounded-2xl border border-slate-200 focus:ring-2 focus:ring-blue-500 outline-none text-sm font-medium bg-white shadow-sm"/>
+              <input type="text" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder={isEn ? 'Search filename...' : '파일명 검색...'} className="w-full px-5 py-2.5 rounded-2xl border border-slate-200 focus:ring-2 focus:ring-blue-500 outline-none text-sm font-medium bg-white shadow-sm"/>
             </div>
             <input type="file" ref={fileInputRef} onChange={handleFileUpload} accept=".pdf" multiple className="hidden"/>
             <button 
@@ -1528,7 +1548,7 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
                 </svg>
               )}
-              파일 업로드
+              {isEn ? 'Upload File' : '파일 업로드'}
             </button>
           </div>
         </div>
@@ -1536,7 +1556,7 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
         {!supabase && (
           <div className="bg-blue-50 border border-blue-200 p-4 rounded-2xl mb-4 flex items-center gap-3">
             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-            <p className="text-sm font-bold text-blue-800">현재 Preview 환경입니다. 업로드한 파일은 브라우저(LocalStorage)에 임시 저장되며, 나중에 Supabase 연동 시 서버에 저장됩니다.</p>
+            <p className="text-sm font-bold text-blue-800">{isEn ? 'Preview mode active. Uploaded files are stored temporarily in LocalStorage and will sync to Supabase when connected.' : '현재 Preview 환경입니다. 업로드한 파일은 브라우저(LocalStorage)에 임시 저장되며, 나중에 Supabase 연동 시 서버에 저장됩니다.'}</p>
           </div>
         )}
 
@@ -1544,18 +1564,18 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
           <table className="w-full text-left min-w-[800px]">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-200">
-                <th className="px-6 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest">파일 형식</th>
-                <th className="px-6 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest">파일명</th>
-                <th className="px-6 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-center">용량</th>
-                <th className="px-6 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-center">업로드 일시</th>
-                <th className="px-6 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-right">관리</th>
+                <th className="px-6 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest">{isEn ? 'Type' : '파일 형식'}</th>
+                <th className="px-6 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest">{isEn ? 'Filename' : '파일명'}</th>
+                <th className="px-6 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-center">{isEn ? 'Size' : '용량'}</th>
+                <th className="px-6 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-center">{isEn ? 'Uploaded At' : '업로드 일시'}</th>
+                <th className="px-6 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-right">{isEn ? 'Actions' : '관리'}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {isFilesLoading ? (
-                <tr><td colSpan={5} className="px-6 py-12 text-center text-slate-400"><div className="flex flex-col items-center gap-3"><div className="w-8 h-8 border-4 border-blue-500/20 border-t-blue-500 rounded-full animate-spin"></div><span className="font-bold">파일 목록을 불러오는 중...</span></div></td></tr>
+                <tr><td colSpan={5} className="px-6 py-12 text-center text-slate-400"><div className="flex flex-col items-center gap-3"><div className="w-8 h-8 border-4 border-blue-500/20 border-t-blue-500 rounded-full animate-spin"></div><span className="font-bold">{isEn ? 'Loading file list...' : '파일 목록을 불러오는 중...'}</span></div></td></tr>
               ) : filteredFiles.length === 0 ? (
-                <tr><td colSpan={5} className="px-6 py-12 text-center text-slate-400 italic">저장된 파일이 없습니다.</td></tr>
+                <tr><td colSpan={5} className="px-6 py-12 text-center text-slate-400 italic">{isEn ? 'No saved files.' : '저장된 파일이 없습니다.'}</td></tr>
               ) : (
                 paginatedFiles.map(file => {
                   const displayFileName = file.name.split('_').slice(1).join('_') || file.name;
@@ -1579,7 +1599,7 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
                       </td>
                       <td className="px-6 py-4 text-right">
                         <div className="flex justify-end gap-2">
-                          <button onClick={() => handleFileDownload(file)} className="px-4 py-2 bg-slate-100 text-slate-700 rounded-xl text-xs font-bold hover:bg-blue-600 hover:text-white transition-all">다운로드</button>
+                          <button onClick={() => handleFileDownload(file)} className="px-4 py-2 bg-slate-100 text-slate-700 rounded-xl text-xs font-bold hover:bg-blue-600 hover:text-white transition-all">{isEn ? 'Download' : '다운로드'}</button>
                           {isMaster && <button onClick={() => handleFileDeleteFromStorage(file)} className="p-2 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition-all"><svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg></button>}
                         </div>
                       </td>
@@ -1610,10 +1630,10 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
         {modal && (modal.type === 'DELETE_FILE' || modal.type === 'DELETE_STORAGE_FILE' || modal.type === 'ALERT') && (
           <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[9999] p-4 no-print text-center">
             <div className="bg-white rounded-3xl shadow-2xl p-8 max-w-sm w-full border border-slate-200 animate-in fade-in zoom-in duration-200">
-              <h3 className={`text-xl font-black mb-4 ${(modal.type || '').includes('DELETE') ? 'text-red-600' : 'text-black'}`}>{modal.type === 'ALERT' ? '알림' : '확인'}</h3>
+              <h3 className={`text-xl font-black mb-4 ${(modal.type || '').includes('DELETE') ? 'text-red-600' : 'text-black'}`}>{modal.type === 'ALERT' ? (isEn ? 'Notice' : '알림') : (isEn ? 'Confirm' : '확인')}</h3>
               <p className="text-slate-600 mb-8 font-medium leading-relaxed text-sm md:text-base text-center">{modal.message}</p>
               <div className="flex gap-3">
-                {modal.type === 'ALERT' ? <button onClick={modal.onConfirm} className="flex-1 py-3 bg-slate-900 text-white rounded-xl font-bold hover:bg-slate-800 transition-all">확인</button> : <><button onClick={() => setModal(null)} className="flex-1 py-3 bg-slate-100 text-slate-600 rounded-xl font-bold hover:bg-slate-200 transition-all">취소</button><button onClick={modal.onConfirm} className={`flex-1 py-3 text-white rounded-xl font-bold transition-all shadow-lg ${(modal.type || '').includes('DELETE') ? 'bg-red-600 hover:bg-red-700 shadow-red-100' : 'bg-blue-600 hover:bg-blue-700 shadow-blue-100'}`}>확인</button></>}
+                {modal.type === 'ALERT' ? <button onClick={modal.onConfirm} className="flex-1 py-3 bg-slate-900 text-white rounded-xl font-bold hover:bg-slate-800 transition-all">{isEn ? 'OK' : '확인'}</button> : <><button onClick={() => setModal(null)} className="flex-1 py-3 bg-slate-100 text-slate-600 rounded-xl font-bold hover:bg-slate-200 transition-all">{isEn ? 'Cancel' : '취소'}</button><button onClick={modal.onConfirm} className={`flex-1 py-3 text-white rounded-xl font-bold transition-all shadow-lg ${(modal.type || '').includes('DELETE') ? 'bg-red-600 hover:bg-red-700 shadow-red-100' : 'bg-blue-600 hover:bg-blue-700 shadow-blue-100'}`}>{isEn ? 'Confirm' : '확인'}</button></>}
               </div>
             </div>
           </div>
@@ -1626,12 +1646,12 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
     const poTypes = [
       // PO1은 더 이상 사용하지 않으므로 제외하거나 주석 처리합니다.
       // { id: PurchaseOrderSubCategory.PO1, icon: '01', desc: '사출 부품 발주(도번)', theme: 'amber' },
-      { id: PurchaseOrderSubCategory.PO2, icon: '02', desc: '인쇄/스티커/주문 발주', theme: 'blue' },
-      { id: PurchaseOrderSubCategory.PO3, icon: '03', desc: '메탈 부품 발주(도번)', theme: 'emerald' }
+      { id: PurchaseOrderSubCategory.PO2, icon: '02', desc: isEn ? 'Print / Sticker / General PO' : '인쇄/스티커/주문 발주', theme: 'blue' },
+      { id: PurchaseOrderSubCategory.PO3, icon: '03', desc: isEn ? 'Metal Parts PO (Drawing No.)' : '메탈 부품 발주(도번)', theme: 'emerald' }
     ];
     return (
       <div className="space-y-8 py-12 animate-in fade-in zoom-in duration-500">
-        <div className="text-center max-w-2xl mx-auto"><h2 className="text-3xl md:text-4xl font-black text-black mb-3 tracking-tight">PO 발주서 작성 하위 목록</h2><p className="text-slate-500 font-medium text-lg px-4">작성하고자 하는 발주서 양식을 선택하십시오.</p></div>
+        <div className="text-center max-w-2xl mx-auto"><h2 className="text-3xl md:text-4xl font-black text-black mb-3 tracking-tight">{isEn ? 'Select PO Template' : 'PO 발주서 작성 하위 목록'}</h2><p className="text-slate-500 font-medium text-lg px-4">{isEn ? 'Choose a purchase order template to create.' : '작성하고자 하는 발주서 양식을 선택하십시오.'}</p></div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-5xl mx-auto px-4 mt-12">
           {poTypes.map((po) => {
             const themeClasses = { amber: 'border-amber-100 hover:border-amber-500 bg-amber-50 text-amber-600 group-hover:bg-amber-500', blue: 'border-blue-100 hover:border-blue-500 bg-blue-50 text-blue-600 group-hover:bg-blue-500', emerald: 'border-emerald-100 hover:border-emerald-500 bg-emerald-50 text-emerald-600 group-hover:bg-emerald-500' }[po.theme as 'amber' | 'blue' | 'emerald'];
@@ -1639,9 +1659,9 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
               <button key={po.id} onClick={() => setView({ type: currentViewType, sub: po.id })} className="group bg-white p-10 rounded-[2.5rem] border-2 border-slate-100 hover:shadow-2xl transition-all duration-300 flex flex-col items-center text-center relative overflow-hidden">
                 <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity"><span className="text-8xl font-black text-black select-none">{po.icon}</span></div>
                 <div className={`w-20 h-20 rounded-3xl flex items-center justify-center mb-6 transition-all shadow-inner ${themeClasses} group-hover:text-white`}><span className="text-2xl font-black">PO</span></div>
-                <h3 className={`text-2xl font-black text-black transition-colors mb-2 group-hover:text-${po.theme}-600`}>{po.id}</h3>
+                <h3 className={`text-2xl font-black text-black transition-colors mb-2 group-hover:text-${po.theme}-600`}>{getSubLabel(po.id)}</h3>
                 <p className="text-slate-400 text-sm font-medium mb-6">{po.desc}</p>
-                <div className="mt-auto inline-flex items-center gap-2 px-6 py-2.5 bg-slate-50 text-slate-500 group-hover:bg-slate-900 group-hover:text-white rounded-full text-xs font-black uppercase tracking-widest transition-all">작성 시작</div>
+                <div className="mt-auto inline-flex items-center gap-2 px-6 py-2.5 bg-slate-50 text-slate-500 group-hover:bg-slate-900 group-hover:text-white rounded-full text-xs font-black uppercase tracking-widest transition-all">{isEn ? 'Start Writing' : '작성 시작'}</div>
               </button>
             );
           })}
@@ -1704,22 +1724,22 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
               className="flex items-center gap-2 px-5 py-2.5 bg-white border border-slate-300 rounded-2xl font-bold text-sm shadow-sm hover:bg-slate-50 transition-all active:scale-95"
             >
               
-             ← 닫기
+             {isEn ? '← Close' : '← 닫기'}
             </button>
-            <button onClick={handleUndo} disabled={undoStack.length === 0} className={`flex items-center gap-2 px-5 py-2.5 rounded-2xl font-black text-sm shadow-xl transition-all active:scale-95 ${undoStack.length > 0 ? 'bg-slate-700 text-white hover:bg-slate-900' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}`}><svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" /></svg>되돌리기 ({undoStack.length})</button>
-            {editingItemId && <span className="bg-red-50 text-red-600 px-3 py-1 rounded-full text-xs font-black animate-pulse border border-red-200">반송 건 수정 중</span>}
+            <button onClick={handleUndo} disabled={undoStack.length === 0} className={`flex items-center gap-2 px-5 py-2.5 rounded-2xl font-black text-sm shadow-xl transition-all active:scale-95 ${undoStack.length > 0 ? 'bg-slate-700 text-white hover:bg-slate-900' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}`}><svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" /></svg>{isEn ? `Undo (${undoStack.length})` : `되돌리기 (${undoStack.length})`}</button>
+            {editingItemId && <span className="bg-red-50 text-red-600 px-3 py-1 rounded-full text-xs font-black animate-pulse border border-red-200">{isEn ? 'Editing Rejected Order' : '반송 건 수정 중'}</span>}
           </div>
-          <button onClick={() => setIsVendorManagerOpen(!isVendorManagerOpen)} className="flex items-center gap-2 px-6 py-2.5 bg-slate-900 text-white rounded-2xl font-black text-sm shadow-xl hover:bg-slate-700 transition-all active:scale-95"><svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" /></svg>수신처 관리</button>
+          <button onClick={() => setIsVendorManagerOpen(!isVendorManagerOpen)} className="flex items-center gap-2 px-6 py-2.5 bg-slate-900 text-white rounded-2xl font-black text-sm shadow-xl hover:bg-slate-700 transition-all active:scale-95"><svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" /></svg>{isEn ? 'Manage Recipients' : '수신처 관리'}</button>
         </div>
         {isVendorManagerOpen && (
           <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4 no-print">
             <div className="bg-white rounded-[2.5rem] p-8 w-full max-w-2xl shadow-2xl animate-in fade-in zoom-in duration-300">
-              <div className="flex justify-between items-center mb-6"><h3 className="text-2xl font-black text-black">수신처(업체) 관리</h3><button onClick={() => setIsVendorManagerOpen(false)} className="p-2 text-slate-400 hover:text-black"><svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12"/></svg></button></div>
+              <div className="flex justify-between items-center mb-6"><h3 className="text-2xl font-black text-black">{isEn ? 'Recipient (Vendor) Manager' : '수신처(업체) 관리'}</h3><button onClick={() => setIsVendorManagerOpen(false)} className="p-2 text-slate-400 hover:text-black"><svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12"/></svg></button></div>
               <div className="space-y-4 mb-8 p-6 bg-slate-50 rounded-3xl border border-slate-200">
-                <div className="grid grid-cols-2 gap-4"><input type="text" value={newVendor.name} onChange={e => setNewVendor({...newVendor, name: e.target.value})} placeholder="수신처 이름" className="px-4 py-2 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-amber-500 font-bold"/><input type="text" value={newVendor.tel} onChange={e => setNewVendor({...newVendor, tel: e.target.value})} placeholder="TEL / FAX" className="px-4 py-2 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-amber-500 font-bold"/></div>
-                <input type="text" value={newVendor.remarks} onChange={e => setNewVendor({...newVendor, remarks: e.target.value})} placeholder="비고" className="w-full px-4 py-2 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-amber-500 font-bold"/><button onClick={handleSaveVendor} className="w-full py-3 bg-amber-600 text-white rounded-xl font-black text-sm hover:bg-amber-700 transition-all">수신처 저장</button>
+                <div className="grid grid-cols-2 gap-4"><input type="text" value={newVendor.name} onChange={e => setNewVendor({...newVendor, name: e.target.value})} placeholder={isEn ? 'Recipient Name' : '수신처 이름'} className="px-4 py-2 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-amber-500 font-bold"/><input type="text" value={newVendor.tel} onChange={e => setNewVendor({...newVendor, tel: e.target.value})} placeholder="TEL / FAX" className="px-4 py-2 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-amber-500 font-bold"/></div>
+                <input type="text" value={newVendor.remarks} onChange={e => setNewVendor({...newVendor, remarks: e.target.value})} placeholder={isEn ? 'Remarks' : '비고'} className="w-full px-4 py-2 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-amber-500 font-bold"/><button onClick={handleSaveVendor} className="w-full py-3 bg-amber-600 text-white rounded-xl font-black text-sm hover:bg-amber-700 transition-all">{isEn ? 'Save Recipient' : '수신처 저장'}</button>
               </div>
-              <div className="max-h-64 overflow-y-auto space-y-2 custom-scrollbar">{vendors.map(v => (<div key={v.name} className="flex justify-between items-center p-4 bg-white border border-slate-100 rounded-2xl hover:bg-amber-50 transition-colors"><div><p className="font-black text-black">{v.name}</p><p className="text-xs text-slate-400">{v.tel} | {v.remarks}</p></div><div className="flex gap-2"><button onClick={() => setNewVendor(v)} className="text-xs font-bold text-amber-600 hover:underline">편집</button><button onClick={() => { const filtered = vendors.filter(vendor => vendor.name !== v.name); setVendors(filtered); localStorage.setItem('ajin_vendors', JSON.stringify(filtered)); deleteRecipient(`po-vendor-${v.name}`); }} className="text-xs font-bold text-red-500 hover:underline">삭제</button></div></div>))}</div>
+              <div className="max-h-64 overflow-y-auto space-y-2 custom-scrollbar">{vendors.map(v => (<div key={v.name} className="flex justify-between items-center p-4 bg-white border border-slate-100 rounded-2xl hover:bg-amber-50 transition-colors"><div><p className="font-black text-black">{v.name}</p><p className="text-xs text-slate-400">{v.tel} | {v.remarks}</p></div><div className="flex gap-2"><button onClick={() => setNewVendor(v)} className="text-xs font-bold text-amber-600 hover:underline">{isEn ? 'Edit' : '편집'}</button><button onClick={() => { const filtered = vendors.filter(vendor => vendor.name !== v.name); setVendors(filtered); localStorage.setItem('ajin_vendors', JSON.stringify(filtered)); deleteRecipient(`po-vendor-${v.name}`); }} className="text-xs font-bold text-red-500 hover:underline">{isEn ? 'Delete' : '삭제'}</button></div></div>))}</div>
             </div>
           </div>
         )}
@@ -1731,12 +1751,12 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
             <span 
               onMouseDown={handleToolMouseDown}
               className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-2 border-r border-slate-100 cursor-move select-none active:text-blue-600 transition-colors"
-              title="드래그하여 이동"
+              title={isEn ? 'Drag to move' : '드래그하여 이동'}
             >
               Cell Tools (F4: Merge, Del: Clear)
             </span>
-            <button onClick={handleMerge} className="px-3 py-1.5 bg-blue-600 text-white rounded-lg text-xs font-bold hover:bg-blue-700 shadow-sm transition-all whitespace-nowrap">셀 병합</button>
-            <button onClick={handleUnmerge} className="px-3 py-1.5 bg-slate-100 text-slate-600 rounded-lg text-xs font-bold hover:bg-slate-200 shadow-sm transition-all whitespace-nowrap">병합 해제</button>
+            <button onClick={handleMerge} className="px-3 py-1.5 bg-blue-600 text-white rounded-lg text-xs font-bold hover:bg-blue-700 shadow-sm transition-all whitespace-nowrap">{isEn ? 'Merge Cells' : '셀 병합'}</button>
+            <button onClick={handleUnmerge} className="px-3 py-1.5 bg-slate-100 text-slate-600 rounded-lg text-xs font-bold hover:bg-slate-200 shadow-sm transition-all whitespace-nowrap">{isEn ? 'Unmerge' : '병합 해제'}</button>
             <div className="h-6 w-[1px] bg-slate-200 mx-1"></div>
             <div className="flex bg-slate-100 p-1 rounded-lg">
               <button onClick={() => handleAlign('left')} className="p-1.5 hover:bg-white rounded transition-all"><svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M3 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 5a1 1 0 011-1h6a1 1 0 110 2H4a1 1 0 01-1-1zm0 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z" clipRule="evenodd" /></svg></button>
@@ -1752,15 +1772,15 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
             {/* Border Control Section */}
             <div className="flex bg-slate-100 p-1 rounded-lg gap-1">
               <select value={activeBorderStyle} onChange={(e) => setActiveBorderStyle(e.target.value)} className="text-[10px] font-bold bg-white border border-slate-200 rounded px-1 outline-none">
-                <option value="solid">실선</option>
-                <option value="dotted">점선</option>
-                <option value="none">선없음</option>
+                <option value="solid">{isEn ? 'Solid' : '실선'}</option>
+                <option value="dotted">{isEn ? 'Dotted' : '점선'}</option>
+                <option value="none">{isEn ? 'None' : '선없음'}</option>
               </select>
-              <button onClick={() => handleBorderApply('outer', activeBorderStyle)} className="px-2 py-1 bg-white hover:bg-blue-50 text-[10px] font-bold border border-slate-200 rounded transition-all shadow-sm">외측</button>
-              <button onClick={() => handleBorderApply('inner', activeBorderStyle)} className="px-2 py-1 bg-white hover:bg-blue-50 text-[10px] font-bold border border-slate-200 rounded transition-all shadow-sm">내측</button>
+              <button onClick={() => handleBorderApply('outer', activeBorderStyle)} className="px-2 py-1 bg-white hover:bg-blue-50 text-[10px] font-bold border border-slate-200 rounded transition-all shadow-sm">{isEn ? 'Outer' : '외측'}</button>
+              <button onClick={() => handleBorderApply('inner', activeBorderStyle)} className="px-2 py-1 bg-white hover:bg-blue-50 text-[10px] font-bold border border-slate-200 rounded transition-all shadow-sm">{isEn ? 'Inner' : '내측'}</button>
             </div>
             <div className="h-6 w-[1px] bg-slate-200 mx-1"></div>
-            <button onClick={handleClearSelectionText} className="px-3 py-1.5 bg-red-50 text-red-600 rounded-lg text-xs font-bold hover:bg-red-600 hover:text-white shadow-sm transition-all whitespace-nowrap">글자 삭제</button>
+            <button onClick={handleClearSelectionText} className="px-3 py-1.5 bg-red-50 text-red-600 rounded-lg text-xs font-bold hover:bg-red-600 hover:text-white shadow-sm transition-all whitespace-nowrap">{isEn ? 'Clear Text' : '글자 삭제'}</button>
             <button onClick={() => setPo1Selection(null)} className="p-1 text-slate-400 hover:text-black ml-2"><svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M6 18L18 6M6 6l12 12"/></svg></button>
           </div>
         )}
@@ -1791,9 +1811,9 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
               <div className="grid grid-cols-2 gap-x-20 mb-3 text-lg leading-tight"><div className="space-y-1"><div className="flex items-center gap-2 border-b border-black pb-0"><span className="font-bold whitespace-nowrap">수 신 :</span><div className="flex-1 flex gap-2 items-center"><select value={vendors.find(v => v.name === po2Recipient) ? po2Recipient : ""} onChange={(e) => handleRecipientSelect(e.target.value)} className="bg-slate-50 border rounded px-1 py-0.5 text-xs outline-none w-20"><option value="">직접입력</option>{vendors.map(v => <option key={v.name} value={v.name}>{v.name}</option>)}</select><input type="text" value={po2Recipient} onChange={(e) => { takeSnapshot(); setPo2Recipient(e.target.value); }} placeholder="수신처 명칭" className={`flex-1 outline-none font-bold ${isFieldChanged(po2Recipient, originalRejectedItem?.recipient) ? 'text-red-600' : ''}`} /><span className="font-bold">귀중</span></div></div><div className="flex items-center gap-2 border-b border-black pb-0"><span className="font-bold whitespace-nowrap">참 조 :</span><input type="text" value={po2Reference} onChange={(e) => { takeSnapshot(); setPo2Reference(e.target.value); }} placeholder="참조 내용" className={`flex-1 outline-none ${isFieldChanged(po2Reference, originalRejectedItem?.reference) ? 'text-red-600' : ''}`} /></div><div className="flex items-center gap-2 border-b border-black pb-0"><span className="font-bold whitespace-nowrap">TEL / FAX :</span><input type="text" value={po2TelFax} onChange={(e) => { takeSnapshot(); setPo2TelFax(e.target.value); }} placeholder="연락처 정보" className={`flex-1 outline-none ${isFieldChanged(po2TelFax, originalRejectedItem?.telFax) ? 'text-red-600' : ''}`} /></div></div><div className="space-y-1"><div className="flex gap-4 border-b border-black pb-0"><span className="w-16 font-bold">발 신 :</span><input type="text" value={po2SenderName} onChange={(e) => setPo2SenderName(e.target.value)} className={`flex-1 outline-none font-bold ${isFieldChanged(po2SenderName, originalRejectedItem?.senderName) ? 'text-red-600' : ''}`} /></div><div className="flex gap-4 border-b border-black pb-0"><span className="w-16 font-bold">담 당 :</span><input type="text" value={po2SenderPerson} onChange={(e) => setPo2SenderPerson(e.target.value)} className={`flex-1 outline-none ${isFieldChanged(po2SenderPerson, originalRejectedItem?.senderPerson) ? 'text-red-600' : ''}`} /></div><div className="flex gap-4 items-center border-b border-black pb-0"><span className="w-16 font-bold">작성일자 :</span><input type="text" value={po2Date} onChange={(e) => setPo2Date(e.target.value)} className={`flex-1 outline-none ${isFieldChanged(po2Date, originalRejectedItem?.date) ? 'text-red-600' : ''}`} /></div></div></div>
               {isPO1Now && hideInjectionColumn && (
                 <div className="mb-3 flex items-center border-b border-black pb-1 gap-4">
-                  <span className="font-bold text-sm text-slate-500 w-24">사출업체 :</span>
+                  <span className="font-bold text-sm text-slate-500 w-24">{isEn ? 'Injection:' : '사출업체 :'}</span>
                   <div className="flex-1 flex gap-2">
-                    <button onClick={() => { takeSnapshot(); setHideInjectionColumn(false); }} className="px-4 py-1 bg-slate-200 text-slate-600 rounded text-xs font-black hover:bg-slate-300 transition-all shadow-sm">사출열 보이기</button>
+                    <button onClick={() => { takeSnapshot(); setHideInjectionColumn(false); }} className="px-4 py-1 bg-slate-200 text-slate-600 rounded text-xs font-black hover:bg-slate-300 transition-all shadow-sm">{isEn ? 'Show Injection Col' : '사출열 보이기'}</button>
                   </div>
                 </div>
               )}
@@ -1849,13 +1869,13 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
               {!isPO1Now && <p className={`mb-2 font-bold text-lg leading-tight`}>아래와 같이 주문 합니다.</p>}
               {isPO1Now && (
                 <div className="mb-4 space-y-1 no-print">
-                  {po1HeaderRows.map((val, idx) => (<div key={idx} className="flex gap-2 items-center group"><input value={val} onChange={(e) => handleUpdateHeaderRow(idx, e.target.value)} placeholder={`문구 입력 (${idx + 1})`} className={`flex-1 border-b border-slate-100 hover:border-blue-300 outline-none focus:border-blue-500 font-bold py-0.5 text-base ${(isEditingRejected && originalRejectedItem?.headerRows && originalRejectedItem.headerRows[idx] !== val) ? 'text-red-600' : ''}`} /><button onClick={() => handleRemoveHeaderRow(idx)} className="opacity-0 group-hover:opacity-100 text-red-500 text-xs px-2 py-1 font-bold">삭제</button></div>))}
-                  <div className="pt-1"><button onClick={handleAddHeaderRow} className="text-blue-600 text-xs font-black uppercase tracking-widest">+ 문구 행 추가</button></div>
+                  {po1HeaderRows.map((val, idx) => (<div key={idx} className="flex gap-2 items-center group"><input value={val} onChange={(e) => handleUpdateHeaderRow(idx, e.target.value)} placeholder={isEn ? `Enter line (${idx + 1})` : `문구 입력 (${idx + 1})`} className={`flex-1 border-b border-slate-100 hover:border-blue-300 outline-none focus:border-blue-500 font-bold py-0.5 text-base ${(isEditingRejected && originalRejectedItem?.headerRows && originalRejectedItem.headerRows[idx] !== val) ? 'text-red-600' : ''}`} /><button onClick={() => handleRemoveHeaderRow(idx)} className="opacity-0 group-hover:opacity-100 text-red-500 text-xs px-2 py-1 font-bold">{isEn ? 'Delete' : '삭제'}</button></div>))}
+                  <div className="pt-1"><button onClick={handleAddHeaderRow} className="text-blue-600 text-xs font-black uppercase tracking-widest">{isEn ? '+ Add Text Row' : '+ 문구 행 추가'}</button></div>
                 </div>
               )}
               {isPO1Now && po1HeaderRows.map((val, idx) => val.trim() && (<p key={idx} className={`mb-1 font-bold text-base leading-tight hidden print-block ${(isEditingRejected && originalRejectedItem?.headerRows && originalRejectedItem.headerRows[idx] !== val) ? 'text-red-600' : ''}`}>{val}</p>))}
               <table className={`w-full border-collapse border-black border-[1px] text-[11px] md:text-[12px] select-none`}>
-                <thead className="bg-slate-100"><tr>{tableCols.map(col => <th key={col.f} className={`border border-black p-1 ${col.w} text-center`}>{col.label}</th>)}<th className="border border-black p-1 w-14 text-center no-print text-black">관리</th></tr></thead>
+                <thead className="bg-slate-100"><tr>{tableCols.map(col => <th key={col.f} className={`border border-black p-1 ${col.w} text-center`}>{col.label}</th>)}<th className="border border-black p-1 w-14 text-center no-print text-black">{isEn ? 'Manage' : '관리'}</th></tr></thead>
                 <tbody>
                   {po2Rows.map((row: any, rIdx) => (
                       <tr key={row.id}>
@@ -1918,7 +1938,7 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
                             </td>
                           );
                         })}
-                        <td className="border border-black p-1 text-center no-print align-middle whitespace-nowrap text-black"><div className="flex items-center justify-center gap-1"><button onClick={() => handleInsertRow(rIdx)} className="w-5 h-5 flex items-center justify-center bg-blue-50 text-blue-600 rounded-full hover:bg-blue-600 hover:text-white transition-all text-sm font-bold" title="행 삽입">+</button><button onClick={() => handleDeleteTableRow(rIdx)} className="w-5 h-5 flex items-center justify-center bg-red-50 text-red-600 rounded-full hover:bg-red-600 hover:text-white transition-all text-sm font-bold" title="행 삭제">-</button></div></td>
+                        <td className="border border-black p-1 text-center no-print align-middle whitespace-nowrap text-black"><div className="flex items-center justify-center gap-1"><button onClick={() => handleInsertRow(rIdx)} className="w-5 h-5 flex items-center justify-center bg-blue-50 text-blue-600 rounded-full hover:bg-blue-600 hover:text-white transition-all text-sm font-bold" title={isEn ? 'Insert Row' : '행 삽입'}>+</button><button onClick={() => handleDeleteTableRow(rIdx)} className="w-5 h-5 flex items-center justify-center bg-red-50 text-red-600 rounded-full hover:bg-red-600 hover:text-white transition-all text-sm font-bold" title={isEn ? 'Delete Row' : '행 삭제'}>-</button></div></td>
                       </tr>
                   ))}
                   <tr className="bg-slate-50 font-black text-xs leading-tight">
@@ -1947,10 +1967,10 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
                   </tr>
                 </tbody>
               </table>
-              <div className={`mt-8 space-y-1 text-base font-bold text-slate-700 leading-tight`}>{po2Notes.map((note, idx) => (<div key={idx} className="flex gap-2 items-center group/note"><span className="shrink-0 w-6">{idx + 1}.</span><input type="text" value={note.label} onChange={(e) => handleNoteChange(idx, 'label', e.target.value)} placeholder="항목 제목" className={`w-32 outline-none border-b border-slate-200 hover:border-amber-300 focus:border-amber-500 transition-all bg-transparent font-black ${isNoteChanged(idx, 'label', note.label) ? 'text-red-600' : 'text-black'}`}/><span className="shrink-0">:</span><input type="text" value={note.content} onChange={(e) => handleNoteChange(idx, 'content', e.target.value)} placeholder="내용 입력" className={`flex-1 outline-none border-b border-slate-100 hover:border-slate-300 focus:border-amber-500 transition-all bg-transparent px-2 ${isNoteChanged(idx, 'content', note.content) ? 'text-red-600' : ''}`}/><div className="flex gap-1 no-print opacity-0 group-hover/note:opacity-100 transition-opacity"><button onClick={() => handleDeleteNoteRow(idx)} className="p-1 text-red-400 hover:text-red-600"><svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 12H9m12 0a9 9 0 11-18 0 a9 9 0 0118 0z" /></svg></button></div></div>))}<div className="pt-2 no-print"><button onClick={handleAddNoteRow} className="flex items-center gap-1 text-blue-600 hover:text-blue-800 text-xs font-black uppercase tracking-widest"><svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 a9 9 0 0118 0z" /></svg>비고/유의 항목 추가</button></div></div>
+              <div className={`mt-8 space-y-1 text-base font-bold text-slate-700 leading-tight`}>{po2Notes.map((note, idx) => (<div key={idx} className="flex gap-2 items-center group/note"><span className="shrink-0 w-6">{idx + 1}.</span><input type="text" value={note.label} onChange={(e) => handleNoteChange(idx, 'label', e.target.value)} placeholder={isEn ? 'Item Label' : '항목 제목'} className={`w-32 outline-none border-b border-slate-200 hover:border-amber-300 focus:border-amber-500 transition-all bg-transparent font-black ${isNoteChanged(idx, 'label', note.label) ? 'text-red-600' : 'text-black'}`}/><span className="shrink-0">:</span><input type="text" value={note.content} onChange={(e) => handleNoteChange(idx, 'content', e.target.value)} placeholder={isEn ? 'Enter content' : '내용 입력'} className={`flex-1 outline-none border-b border-slate-100 hover:border-slate-300 focus:border-amber-500 transition-all bg-transparent px-2 ${isNoteChanged(idx, 'content', note.content) ? 'text-red-600' : ''}`}/><div className="flex gap-1 no-print opacity-0 group-hover/note:opacity-100 transition-opacity"><button onClick={() => handleDeleteNoteRow(idx)} className="p-1 text-red-400 hover:text-red-600"><svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 12H9m12 0a9 9 0 11-18 0 a9 9 0 0118 0z" /></svg></button></div></div>))}<div className="pt-2 no-print"><button onClick={handleAddNoteRow} className="flex items-center gap-1 text-blue-600 hover:text-blue-800 text-xs font-black uppercase tracking-widest"><svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 a9 9 0 0118 0z" /></svg>{isEn ? 'Add Note / Remarks' : '비고/유의 항목 추가'}</button></div></div>
               <div className="mt-12 flex justify-center gap-4 no-print">
-                  <button onClick={() => handlePo2Submit(true)} disabled={!po2Title.trim()} className="px-10 py-5 rounded-2xl font-black text-2xl bg-slate-400 text-white hover:bg-slate-500 transition-all shadow-xl active:scale-95 disabled:opacity-30">임 시 저 장</button>
-                  <button onClick={() => handlePo2Submit(false)} disabled={!po2Title.trim()} className="px-16 py-5 rounded-2xl font-black text-2xl bg-slate-900 text-white hover:bg-amber-600 transition-all shadow-2xl active:scale-95 disabled:opacity-30">{editingItemId && !originalRejectedItem?.status.includes('임시저장') ? '수 정 완 로 (재제출)' : '작 성 완 료'}</button>
+                  <button onClick={() => handlePo2Submit(true)} disabled={!po2Title.trim()} className="px-10 py-5 rounded-2xl font-black text-2xl bg-slate-400 text-white hover:bg-slate-500 transition-all shadow-xl active:scale-95 disabled:opacity-30">{isEn ? 'SAVE DRAFT' : '임 시 저 장'}</button>
+                  <button onClick={() => handlePo2Submit(false)} disabled={!po2Title.trim()} className="px-16 py-5 rounded-2xl font-black text-2xl bg-slate-900 text-white hover:bg-amber-600 transition-all shadow-2xl active:scale-95 disabled:opacity-30">{editingItemId && !originalRejectedItem?.status.includes('임시저장') ? (isEn ? 'RESUBMIT ORDER' : '수 정 완 로 (재제출)') : (isEn ? 'COMPLETE ORDER' : '작 성 완 료')}</button>
               </div>
             </div>
           </div>
@@ -1962,8 +1982,8 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
             <div className="bg-white rounded-[2rem] p-8 w-full max-w-3xl shadow-2xl animate-in fade-in zoom-in duration-300 flex flex-col max-h-[80vh]">
               <div className="flex justify-between items-center mb-6">
                 <div>
-                  <h3 className="text-2xl font-black text-black">파일 링크 선택</h3>
-                  <p className="text-sm text-slate-500 font-bold mt-1">품명(Item)에 연결할 PDF 도면 파일을 선택하세요.</p>
+                  <h3 className="text-2xl font-black text-black">{isEn ? 'Select File to Link' : '파일 링크 선택'}</h3>
+                  <p className="text-sm text-slate-500 font-bold mt-1">{isEn ? 'Select a PDF drawing file to link to this item.' : '품명(Item)에 연결할 PDF 도면 파일을 선택하세요.'}</p>
                 </div>
                 <button onClick={() => { setIsFileSelectorOpen(false); setTargetRowIdForFile(null); }} className="p-2 text-slate-400 hover:text-black">
                   <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12"/></svg>
@@ -1973,7 +1993,7 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
               <div className="mb-4">
                 <input 
                   type="text" 
-                  placeholder="파일명 검색..." 
+                  placeholder={isEn ? 'Search filename...' : '파일명 검색...'} 
                   className="w-full px-5 py-3 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500 font-bold"
                   onChange={(e) => setSearchTerm(e.target.value)}
                 />
@@ -1996,11 +2016,11 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
                             <p className="text-[10px] text-slate-400 font-bold uppercase">{new Date(file.created_at).toLocaleDateString()}</p>
                           </div>
                         </div>
-                        <span className="px-4 py-1 bg-white border rounded-lg text-[10px] font-black text-blue-600 uppercase tracking-widest">선택</span>
+                        <span className="px-4 py-1 bg-white border rounded-lg text-[10px] font-black text-blue-600 uppercase tracking-widest">{isEn ? 'Select' : '선택'}</span>
                       </button>
                     );
                   })}
-                  {files.length === 0 && <div className="py-20 text-center text-slate-400 font-bold italic">업로드된 파일이 없습니다.</div>}
+                  {files.length === 0 && <div className="py-20 text-center text-slate-400 font-bold italic">{isEn ? 'No uploaded files.' : '업로드된 파일이 없습니다.'}</div>}
                 </div>
               </div>
             </div>
@@ -2010,17 +2030,17 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
         {isRejectModalOpen && (
           <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[200] flex items-center justify-center p-4">
             <div className="bg-white rounded-3xl p-8 max-w-md w-full shadow-2xl animate-in fade-in zoom-in duration-300">
-              <h3 className="text-2xl font-black text-black mb-4">반송 사유 입력</h3>
-              <p className="text-slate-500 text-sm mb-6 font-medium">결재권자에게 전달할 반송 사유를 상세히 입력해 주세요.</p>
+              <h3 className="text-2xl font-black text-black mb-4">{isEn ? 'Enter Reject Reason' : '반송 사유 입력'}</h3>
+              <p className="text-slate-500 text-sm mb-6 font-medium">{isEn ? 'Please enter a detailed reason for rejecting this order.' : '결재권자에게 전달할 반송 사유를 상세히 입력해 주세요.'}</p>
               <textarea 
                 value={rejectReasonText} 
                 onChange={(e) => setRejectReasonText(e.target.value)} 
-                placeholder="여기에 사유를 입력하십시오..." 
+                placeholder={isEn ? 'Enter reason here...' : '여기에 사유를 입력하십시오...'} 
                 className="w-full h-40 p-4 bg-slate-50 border border-slate-200 rounded-2xl outline-none focus:ring-2 focus:ring-red-500 font-bold mb-8"
               />
               <div className="flex gap-4">
-                <button onClick={() => { setIsRejectModalOpen(false); setItemToReject(null); }} className="flex-1 py-4 bg-slate-100 text-slate-600 rounded-xl font-black transition-all">취소</button>
-                <button onClick={confirmReject} className="flex-1 py-4 bg-red-600 text-white rounded-xl font-black transition-all shadow-lg hover:bg-red-700">반송 처리</button>
+                <button onClick={() => { setIsRejectModalOpen(false); setItemToReject(null); }} className="flex-1 py-4 bg-slate-100 text-slate-600 rounded-xl font-black transition-all">{isEn ? 'Cancel' : '취소'}</button>
+                <button onClick={confirmReject} className="flex-1 py-4 bg-red-600 text-white rounded-xl font-black transition-all shadow-lg hover:bg-red-700">{isEn ? 'Reject' : '반송 처리'}</button>
               </div>
             </div>
           </div>
@@ -2054,20 +2074,20 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
     return (
       <div className="py-8 bg-slate-200 min-h-screen">
         <div className="max-w-[1000px] mx-auto mb-6 flex flex-wrap justify-between items-center px-4 no-print gap-4">
-          <button onClick={() => setActiveItem(null)} className="bg-white px-6 py-2.5 rounded-xl font-bold shadow-lg border border-slate-300 flex items-center gap-2 text-sm">← 닫기</button>
+          <button onClick={() => setActiveItem(null)} className="bg-white px-6 py-2.5 rounded-xl font-bold shadow-lg border border-slate-300 flex items-center gap-2 text-sm">{isEn ? '← Close' : '← 닫기'}</button>
 <div className="flex flex-wrap gap-3">
   {activeItem.status === PurchaseOrderSubCategory.PENDING && (
     <button onClick={() => openRejectModal(activeItem.id)} className="px-6 py-2.5 bg-red-100 text-red-600 rounded-xl font-bold hover:bg-red-600 hover:text-white border border-red-200 shadow-lg transition-all uppercase tracking-widest text-xs">
-      반송
+      {isEn ? 'Reject' : '반송'}
     </button>
   )}
   {stamps.final && (
     <button onClick={() => handleCopyOrder(activeItem)} className="px-8 py-2.5 bg-amber-500 text-white rounded-xl font-black shadow-lg hover:bg-amber-600 transition-all active:scale-95 text-xs">
-      발주서 복사하기
+      {isEn ? 'Copy PO' : '발주서 복사하기'}
     </button>
   )}
   <button onClick={handlePrint} className="bg-blue-600 text-white px-8 py-2.5 rounded-xl font-black shadow-lg hover:bg-blue-700 text-xs">
-    PDF 저장 / 인쇄
+    {isEn ? 'PDF Save / Print' : 'PDF 저장 / 인쇄'}
   </button>
 </div>        </div>
         <div className="bg-white border-[1px] border-slate-200 shadow-2xl mx-auto p-4 md:p-12 min-h-[297mm] w-full max-w-full md:max-w-[1000px] text-black font-gulim text-left overflow-x-auto document-print-content">
@@ -2371,11 +2391,11 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
                     <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
                     </svg>
-                    확 인
+                    {isEn ? 'Confirm' : '확 인'}
                   </button>
                 </div>
               )}
-              {activeItem.stamps.final && (<div className="mt-12 pt-4 border-t border-slate-100 flex items-center gap-3 text-xs md:text-sm font-bold text-blue-400"><span className="text-slate-400 uppercase">확인:</span><span className="text-blue-500 uppercase">{activeItem.stamps.final.userId}</span><span className="tabular-nums">{formatCompletionDate(activeItem.stamps.final.timestamp, activeItem.recipient?.includes('베트남') || activeItem.recipient?.includes('VIETNAM'))}</span></div>)}
+              {activeItem.stamps.final && (<div className="mt-12 pt-4 border-t border-slate-100 flex items-center gap-3 text-xs md:text-sm font-bold text-blue-400"><span className="text-slate-400 uppercase">{isEn ? 'Verified:' : '확인:'}</span><span className="text-blue-500 uppercase">{activeItem.stamps.final.userId}</span><span className="tabular-nums">{formatCompletionDate(activeItem.stamps.final.timestamp, activeItem.recipient?.includes('베트남') || activeItem.recipient?.includes('VIETNAM'))}</span></div>)}
               
               {/* 수신처 보관함 메모 (발주 후 변경 및 기타사항) - 작성자와 마스터만 조회/수정/삭제 가능 */}
               {(activeItem.stamps.final || sub === PurchaseOrderSubCategory.ARCHIVE) && (
@@ -2409,11 +2429,11 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
                             <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                             </svg>
-                            발주 후 변경 및 기타 메모
+                            {isEn ? 'Post-Order Changes & Notes' : '발주 후 변경 및 기타 메모'}
                           </span>
                           {activeItem.archiveMemoAuthorName && (
                             <span className="text-[11px] font-bold text-slate-500">
-                              (작성자: <strong className="text-slate-700">{activeItem.archiveMemoAuthorName}</strong>{activeItem.archiveMemoUpdatedAt ? ` | ${new Date(activeItem.archiveMemoUpdatedAt).toLocaleString('ko-KR')}` : ''})
+                              ({isEn ? 'Author:' : '작성자:'} <strong className="text-slate-700">{activeItem.archiveMemoAuthorName}</strong>{activeItem.archiveMemoUpdatedAt ? ` | ${new Date(activeItem.archiveMemoUpdatedAt).toLocaleString(isEn ? 'en-US' : 'ko-KR')}` : ''})
                             </span>
                           )}
                         </div>
@@ -2425,13 +2445,13 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
                                 onClick={() => { setIsEditingMemo(true); setMemoInput(activeItem.archiveMemo || ''); }}
                                 className="px-2.5 py-1 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded text-xs font-bold transition-all shadow-sm flex items-center gap-1"
                               >
-                                수정
+                                {isEn ? 'Edit' : '수정'}
                               </button>
                               <button
                                 onClick={handleDeleteMemo}
                                 className="px-2.5 py-1 bg-white border border-red-200 hover:bg-red-50 text-red-600 rounded text-xs font-bold transition-all shadow-sm flex items-center gap-1"
                               >
-                                삭제
+                                {isEn ? 'Delete' : '삭제'}
                               </button>
                             </>
                           )}
@@ -2443,7 +2463,7 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
                           <textarea
                             value={memoInput}
                             onChange={(e) => setMemoInput(e.target.value)}
-                            placeholder="발주 후 변경 사항이나 기타 특이사항을 입력하세요. (작성자와 마스터만 열람 및 수정 가능)"
+                            placeholder={isEn ? 'Enter post-order changes or remarks. (Viewable/editable by author and master only)' : '발주 후 변경 사항이나 기타 특이사항을 입력하세요. (작성자와 마스터만 열람 및 수정 가능)'}
                             className="w-full h-24 p-3 bg-white border border-red-200 rounded-lg text-xs font-medium text-slate-800 outline-none focus:ring-2 focus:ring-red-400"
                           />
                           <div className="flex justify-end gap-2">
@@ -2452,14 +2472,14 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
                                 onClick={() => { setIsEditingMemo(false); setMemoInput(activeItem.archiveMemo || ''); }}
                                 className="px-3 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded text-xs font-bold transition-all"
                               >
-                                취소
+                                {isEn ? 'Cancel' : '취소'}
                               </button>
                             )}
                             <button
                               onClick={handleSaveMemo}
                               className="px-4 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded text-xs font-black shadow transition-all"
                             >
-                              메모 저장
+                              {isEn ? 'Save Memo' : '메모 저장'}
                             </button>
                           </div>
                         </div>
@@ -2472,22 +2492,22 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
                   );
                 })()
               )}
-            </>) : (<div className="p-10 text-center italic text-slate-400">양식 준비중</div>)}</div></div>
+            </>) : (<div className="p-10 text-center italic text-slate-400">{isEn ? 'Template preparing' : '양식 준비중'}</div>)}</div></div>
         
         {isRejectModalOpen && (
           <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[200] flex items-center justify-center p-4">
             <div className="bg-white rounded-3xl p-8 max-w-md w-full shadow-2xl animate-in fade-in zoom-in duration-300">
-              <h3 className="text-2xl font-black text-black mb-4">반송 사유 입력</h3>
-              <p className="text-slate-500 text-sm mb-6 font-medium">결재권자에게 전달할 반송 사유를 상세히 입력해 주세요.</p>
+              <h3 className="text-2xl font-black text-black mb-4">{isEn ? 'Enter Reject Reason' : '반송 사유 입력'}</h3>
+              <p className="text-slate-500 text-sm mb-6 font-medium">{isEn ? 'Please enter a detailed reason for rejecting this order.' : '결재권자에게 전달할 반송 사유를 상세히 입력해 주세요.'}</p>
               <textarea 
                 value={rejectReasonText} 
                 onChange={(e) => setRejectReasonText(e.target.value)} 
-                placeholder="여기에 사유를 입력하십시오..." 
+                placeholder={isEn ? 'Enter reason here...' : '여기에 사유를 입력하십시오...'} 
                 className="w-full h-40 p-4 bg-slate-50 border border-slate-200 rounded-2xl outline-none focus:ring-2 focus:ring-red-500 font-bold mb-8"
               />
               <div className="flex gap-4">
-                <button onClick={() => { setIsRejectModalOpen(false); setItemToReject(null); }} className="flex-1 py-4 bg-slate-100 text-slate-600 rounded-xl font-black transition-all">취소</button>
-                <button onClick={confirmReject} className="flex-1 py-4 bg-red-600 text-white rounded-xl font-black transition-all shadow-lg hover:bg-red-700">반송 처리</button>
+                <button onClick={() => { setIsRejectModalOpen(false); setItemToReject(null); }} className="flex-1 py-4 bg-slate-100 text-slate-600 rounded-xl font-black transition-all">{isEn ? 'Cancel' : '취소'}</button>
+                <button onClick={confirmReject} className="flex-1 py-4 bg-red-600 text-white rounded-xl font-black transition-all shadow-lg hover:bg-red-700">{isEn ? 'Reject' : '반송 처리'}</button>
               </div>
             </div>
           </div>
@@ -2500,8 +2520,8 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
   if (isArchiveView && !selectedArchiveVendor) {
     return (
       <div className="space-y-8 py-12 animate-in fade-in zoom-in duration-500">
-        <div className="text-center max-w-2xl mx-auto"><h2 className="text-3xl md:text-4xl font-black text-black mb-3 tracking-tight">수신처별 보관함</h2><p className="text-slate-500 font-medium text-lg px-4">보관된 발주서가 있는 수신처 목록입니다.</p></div>
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-6 max-w-6xl mx-auto px-4 mt-12">{archivedVendors.length === 0 ? (<div className="col-span-full py-20 text-center text-slate-400 font-bold italic">보관된 내역이 없습니다.</div>) : (archivedVendors.map(vendor => (<button key={vendor} onClick={() => setSelectedArchiveVendor(vendor)} className="group bg-white p-6 rounded-3xl border-2 border-slate-100 hover:border-amber-500 hover:shadow-xl transition-all flex flex-col items-center gap-3 relative"><div className="w-16 h-16 bg-amber-50 rounded-2xl flex items-center justify-center group-hover:bg-amber-500 group-hover:text-white transition-all text-amber-600"><svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7v10a2 2 0 002 2h14a2 2 0 012-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" /></svg></div><span className="font-black text-black text-sm truncate w-full text-center">{vendor}</span><span className="text-[10px] font-bold text-slate-400 uppercase tracking-tighter">{archivedItems.filter(i => i.recipient === vendor).length} Documents</span></button>)))}</div>
+        <div className="text-center max-w-2xl mx-auto"><h2 className="text-3xl md:text-4xl font-black text-black mb-3 tracking-tight">{isEn ? 'Recipient Archive' : '수신처별 보관함'}</h2><p className="text-slate-500 font-medium text-lg px-4">{isEn ? 'Recipients with archived purchase orders.' : '보관된 발주서가 있는 수신처 목록입니다.'}</p></div>
+        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-6 max-w-6xl mx-auto px-4 mt-12">{archivedVendors.length === 0 ? (<div className="col-span-full py-20 text-center text-slate-400 font-bold italic">{isEn ? 'No archived items.' : '보관된 내역이 없습니다.'}</div>) : (archivedVendors.map(vendor => (<button key={vendor} onClick={() => setSelectedArchiveVendor(vendor)} className="group bg-white p-6 rounded-3xl border-2 border-slate-100 hover:border-amber-500 hover:shadow-xl transition-all flex flex-col items-center gap-3 relative"><div className="w-16 h-16 bg-amber-50 rounded-2xl flex items-center justify-center group-hover:bg-amber-500 group-hover:text-white transition-all text-amber-600"><svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7v10a2 2 0 002 2h14a2 2 0 012-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" /></svg></div><span className="font-black text-black text-sm truncate w-full text-center">{vendor}</span><span className="text-[10px] font-bold text-slate-400 uppercase tracking-tighter">{archivedItems.filter(i => i.recipient === vendor).length} Documents</span></button>)))}</div>
       </div>
     );
   }
@@ -2531,7 +2551,8 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
   const paginated = searchFiltered.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
   const renderApprovalSteps = (item: PurchaseOrderItem) => {
     const slots = getApprovalSlots(item.type, item.recipient || '');
-    const steps = slots.map(s => ({ id: s, label: getStampLabel(s), info: item.stamps[s as keyof PurchaseOrderItem['stamps']] }));
+    const stepLabelsEn: Record<string, string> = { writer: 'Author', design: 'Design', director: 'Director', ceo: 'CEO' };
+    const steps = slots.map(s => ({ id: s, label: isEn ? (stepLabelsEn[s] || s) : getStampLabel(s), info: item.stamps[s as keyof PurchaseOrderItem['stamps']] }));
     
     let currentStepIdx = 0;
     for(let i=0; i<steps.length; i++) {
@@ -2539,18 +2560,18 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
         else break;
     }
     
-    return (<div className="flex gap-4 mt-6">{steps.map((step, idx) => { let dotColor = 'bg-slate-200'; if (step.info) dotColor = 'bg-green-500 shadow-sm'; else if (idx === currentStepIdx) dotColor = item.isResubmitted ? 'bg-red-500 animate-pulse ring-4 ring-red-100' : 'bg-blue-500 animate-pulse ring-4 ring-blue-100'; return (<div key={step.id} className="group/step relative"><div className={`w-6 h-6 rounded-full transition-all duration-300 ${dotColor}`} /><div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-3 px-2 py-1 bg-slate-900 text-white text-[9px] font-black rounded opacity-0 group-hover/step:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-20 uppercase tracking-tighter shadow-2xl">{step.label} {step.info ? `(${step.info.userId})` : idx === currentStepIdx ? '(대기)' : ''}</div></div>); })}</div>);
+    return (<div className="flex gap-4 mt-6">{steps.map((step, idx) => { let dotColor = 'bg-slate-200'; if (step.info) dotColor = 'bg-green-500 shadow-sm'; else if (idx === currentStepIdx) dotColor = item.isResubmitted ? 'bg-red-500 animate-pulse ring-4 ring-red-100' : 'bg-blue-500 animate-pulse ring-4 ring-blue-100'; return (<div key={step.id} className="group/step relative"><div className={`w-6 h-6 rounded-full transition-all duration-300 ${dotColor}`} /><div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-3 px-2 py-1 bg-slate-900 text-white text-[9px] font-black rounded opacity-0 group-hover/step:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-20 uppercase tracking-tighter shadow-2xl">{step.label} {step.info ? `(${step.info.userId})` : idx === currentStepIdx ? (isEn ? '(Pending)' : '(대기)') : ''}</div></div>); })}</div>);
   };
 
   return (
     <div className="space-y-6 text-left pb-12 animate-in fade-in duration-500">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div className="flex items-center gap-4">{isArchiveView && selectedArchiveVendor && (<button onClick={() => setSelectedArchiveVendor(null)} className="p-2 bg-white border border-slate-200 rounded-xl shadow-sm hover:bg-slate-50 text-slate-600 transition-all"><svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7"/></svg></button>)}<div><h2 className="text-2xl md:text-3xl font-black text-black">{isArchiveView ? (selectedArchiveVendor ? `${selectedArchiveVendor} 보관함` : sub) : sub}</h2><div className="flex items-center gap-4 mt-1"><p className="text-slate-500 text-sm">총 {searchFiltered.length}건의 항목</p><div className="h-4 w-[1px] bg-slate-200" /><div className="flex bg-slate-100 p-1 rounded-lg no-print"><button onClick={() => setViewMode('ICON')} className={`px-3 py-1 rounded-md text-[10px] font-bold transition-all ${viewMode === 'ICON' ? 'bg-white text-black shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>아이콘</button><button onClick={() => setViewMode('LIST')} className={`px-3 py-1 rounded-md text-[10px] font-bold transition-all ${viewMode === 'LIST' ? 'bg-white text-black shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>리스트</button></div><div className="flex bg-slate-100 p-1 rounded-lg no-print"><button onClick={() => setSortOrder('DESC')} className={`px-3 py-1 rounded-md text-[10px] font-bold transition-all ${sortOrder === 'DESC' ? 'bg-white text-black shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>최신순</button><button onClick={() => setSortOrder('ASC')} className={`px-3 py-1 rounded-md text-[10px] font-bold transition-all ${sortOrder === 'ASC' ? 'bg-white text-black shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>과거순</button></div></div></div></div>
-        <div className="flex flex-col sm:flex-row gap-3 w-full md:w-auto"><div className="relative flex-1 sm:w-64"><input type="text" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder={isArchiveView ? "기종/수신처/도번/품명 검색..." : `${isPO2 ? '제목' : '기종'} 또는 수신처 검색...`} className="w-full px-5 py-2.5 rounded-2xl border border-slate-200 focus:ring-2 focus:ring-amber-500 outline-none text-sm font-medium bg-white shadow-sm"/></div></div>
+        <div className="flex items-center gap-4">{isArchiveView && selectedArchiveVendor && (<button onClick={() => setSelectedArchiveVendor(null)} className="p-2 bg-white border border-slate-200 rounded-xl shadow-sm hover:bg-slate-50 text-slate-600 transition-all"><svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7"/></svg></button>)}<div><h2 className="text-2xl md:text-3xl font-black text-black">{isArchiveView ? (selectedArchiveVendor ? (isEn ? `${selectedArchiveVendor} Archive` : `${selectedArchiveVendor} 보관함`) : getSubLabel(sub)) : getSubLabel(sub)}</h2><div className="flex items-center gap-4 mt-1"><p className="text-slate-500 text-sm">{isEn ? `Total ${searchFiltered.length} items` : `총 ${searchFiltered.length}건의 항목`}</p><div className="h-4 w-[1px] bg-slate-200" /><div className="flex bg-slate-100 p-1 rounded-lg no-print"><button onClick={() => setViewMode('ICON')} className={`px-3 py-1 rounded-md text-[10px] font-bold transition-all ${viewMode === 'ICON' ? 'bg-white text-black shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>{isEn ? 'Grid' : '아이콘'}</button><button onClick={() => setViewMode('LIST')} className={`px-3 py-1 rounded-md text-[10px] font-bold transition-all ${viewMode === 'LIST' ? 'bg-white text-black shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>{isEn ? 'List' : '리스트'}</button></div><div className="flex bg-slate-100 p-1 rounded-lg no-print"><button onClick={() => setSortOrder('DESC')} className={`px-3 py-1 rounded-md text-[10px] font-bold transition-all ${sortOrder === 'DESC' ? 'bg-white text-black shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>{isEn ? 'Newest' : '최신순'}</button><button onClick={() => setSortOrder('ASC')} className={`px-3 py-1 rounded-md text-[10px] font-bold transition-all ${sortOrder === 'ASC' ? 'bg-white text-black shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>{isEn ? 'Oldest' : '과거순'}</button></div></div></div></div>
+        <div className="flex flex-col sm:flex-row gap-3 w-full md:w-auto"><div className="relative flex-1 sm:w-64"><input type="text" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder={isEn ? (isArchiveView ? 'Search model / recipient / dwg / item...' : `Search ${isPO2 ? 'title' : 'model'} or recipient...`) : (isArchiveView ? "기종/수신처/도번/품명 검색..." : `${isPO2 ? '제목' : '기종'} 또는 수신처 검색...`)} className="w-full px-5 py-2.5 rounded-2xl border border-slate-200 focus:ring-2 focus:ring-amber-500 outline-none text-sm font-medium bg-white shadow-sm"/></div></div>
       </div>
       {viewMode === 'ICON' ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
-          {paginated.length === 0 ? (<div className="col-span-full py-24 text-center text-slate-400 bg-white rounded-3xl border-4 border-dashed border-slate-100 text-lg font-medium italic">데이터가 없습니다.</div>) : (paginated.map(item => {
+          {paginated.length === 0 ? (<div className="col-span-full py-24 text-center text-slate-400 bg-white rounded-3xl border-4 border-dashed border-slate-100 text-lg font-medium italic">{isEn ? 'No data.' : '데이터가 없습니다.'}</div>) : (paginated.map(item => {
             const theme = getPOTheme(item.type);
             const themeColors: any = { amber: 'bg-amber-50 border-amber-100 text-amber-600', blue: 'bg-blue-50 border-blue-100 text-blue-600', emerald: 'bg-emerald-50 border-emerald-100 text-emerald-600', slate: 'bg-slate-50 border-slate-100 text-slate-600' };
             const isTemp = (item.status || '').includes('임시저장');
@@ -2558,9 +2579,9 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
               <div key={item.id} className="relative group">
                 <button onClick={() => { if (sub === PurchaseOrderSubCategory.REJECTED || isTemp) handleEditItem(item); else setActiveItem(item); }} className="w-full bg-white p-6 rounded-3xl shadow-sm border-2 border-slate-100 hover:border-slate-400 hover:shadow-xl transition-all flex flex-col items-center relative overflow-hidden text-center h-full">
                   <div className={`absolute top-0 left-0 w-full h-1.5 ${theme === 'amber' ? 'bg-amber-500' : theme === 'blue' ? 'bg-blue-500' : theme === 'emerald' ? 'bg-emerald-500' : 'bg-slate-500'} opacity-0 group-hover:opacity-100 transition-opacity`}></div>
-                  <div className="w-full flex justify-between items-start mb-4"><span className={`text-[8px] font-black px-2 py-0.5 rounded-full uppercase tracking-tighter ${item.status === PurchaseOrderSubCategory.REJECTED ? 'bg-red-100 text-red-600' : isTemp ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-500'}`}>{item.status}</span><span className={`text-[8px] font-black ${themeColors[theme]} px-2 py-0.5 rounded-full uppercase tracking-tighter`}>{item.type}</span></div>
+                  <div className="w-full flex justify-between items-start mb-4"><span className={`text-[8px] font-black px-2 py-0.5 rounded-full uppercase tracking-tighter ${item.status === PurchaseOrderSubCategory.REJECTED ? 'bg-red-100 text-red-600' : isTemp ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-500'}`}>{getSubLabel(item.status)}</span><span className={`text-[8px] font-black ${themeColors[theme]} px-2 py-0.5 rounded-full uppercase tracking-tighter`}>{getSubLabel(item.type)}</span></div>
                   <div className={`w-16 h-20 ${themeColors[theme]} rounded-xl flex items-center justify-center mb-4 border group-hover:scale-105 transition-transform`}><svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg></div>
-                  <div className="w-full text-center px-2 mb-2"><h3 className={`font-black text-sm truncate w-full mb-1 leading-tight ${item.isResubmitted ? 'text-blue-600' : 'text-black'}`}>{item.isResubmitted && <span className="mr-1">[수정본]</span>}{item.title}</h3><p className="text-[10px] text-slate-500 font-bold truncate mb-1">{item.recipient || "-"}</p><p className="text-[10px] text-slate-400 font-bold uppercase tabular-nums tracking-tight">{item.date}</p>{sub === PurchaseOrderSubCategory.REJECTED && item.rejectReason && (<div className="mt-3 p-2 bg-red-50 border border-red-100 rounded-lg text-left"><p className="text-[9px] font-black text-red-600 uppercase mb-0.5 tracking-tighter">반송사유</p><p className="text-[10px] text-red-700 leading-tight font-medium line-clamp-2">{item.rejectReason}</p></div>)}</div>
+                  <div className="w-full text-center px-2 mb-2"><h3 className={`font-black text-sm truncate w-full mb-1 leading-tight ${item.isResubmitted ? 'text-blue-600' : 'text-black'}`}>{item.isResubmitted && <span className="mr-1">{isEn ? '[Revised]' : '[수정본]'}</span>}{item.title}</h3><p className="text-[10px] text-slate-500 font-bold truncate mb-1">{item.recipient || "-"}</p><p className="text-[10px] text-slate-400 font-bold uppercase tabular-nums tracking-tight">{item.date}</p>{sub === PurchaseOrderSubCategory.REJECTED && item.rejectReason && (<div className="mt-3 p-2 bg-red-50 border border-red-100 rounded-lg text-left"><p className="text-[9px] font-black text-red-600 uppercase mb-0.5 tracking-tighter">{isEn ? 'Reject Reason' : '반송사유'}</p><p className="text-[10px] text-red-700 leading-tight font-medium line-clamp-2">{item.rejectReason}</p></div>)}</div>
                   {item.status === PurchaseOrderSubCategory.PENDING && renderApprovalSteps(item)}
                 </button>
                 {(isMaster || (isTemp && (
@@ -2568,14 +2589,14 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
                   (item.authorId || '').toUpperCase() === (currentUser.id || '').toUpperCase() ||
                   (item.authorId || '').toUpperCase() === (currentUser.loginId || '').toUpperCase()
                 ))) && (
-                  <button onClick={(e) => { e.stopPropagation(); handleDeleteItemFromList(item.id); }} className="absolute -top-2 -right-2 bg-red-600 text-white w-7 h-7 md:w-8 md:h-8 rounded-full shadow-lg hover:bg-red-700 flex items-center justify-center z-10" title="항목 삭제"><svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M6 18L18 6M6 6l12 12"/></svg></button>
+                  <button onClick={(e) => { e.stopPropagation(); handleDeleteItemFromList(item.id); }} className="absolute -top-2 -right-2 bg-red-600 text-white w-7 h-7 md:w-8 md:h-8 rounded-full shadow-lg hover:bg-red-700 flex items-center justify-center z-10" title={isEn ? 'Delete Item' : '항목 삭제'}><svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M6 18L18 6M6 6l12 12"/></svg></button>
                 )}
               </div>
             )
           }))}
         </div>
       ) : (
-        <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden overflow-x-auto"><table className="w-full text-left min-w-[800px]"><thead><tr className="bg-slate-50 border-b border-slate-200"><th className="px-6 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest">날짜</th><th className="px-6 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest">{isPO2 ? '제목' : '기종'}</th><th className="px-6 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-center">수신처</th><th className="px-6 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-center">결재상태</th><th className="px-6 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-right">작업</th></tr></thead><tbody className="divide-y divide-slate-100">{paginated.length === 0 ? (<tr><td colSpan={5} className="px-6 py-12 text-center text-slate-400 italic">데이터가 없습니다.</td></tr>) : (paginated.map(item => (<tr key={item.id} className="hover:bg-slate-50 transition-colors group cursor-pointer" onClick={() => { if (sub === PurchaseOrderSubCategory.REJECTED || (item.status || '').includes('임시저장')) handleEditItem(item); else setActiveItem(item); }}><td className="px-4 md:px-6 py-3 md:py-4 text-xs font-mono text-slate-500 whitespace-nowrap">{item.date}</td><td className="px-4 md:px-6 py-3 md:py-4 text-xs md:text-sm font-black text-black">{item.isResubmitted && <span className="text-red-600">[수정본] </span>}{item.title}</td><td className="px-4 md:px-6 py-3 md:py-4 text-center"><span className="text-xs font-bold text-slate-600">{item.recipient || "-"}</span></td><td className="px-4 md:px-6 py-3 md:py-4 text-center"><span className={`inline-block px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-tighter ${item.status === PurchaseOrderSubCategory.REJECTED ? 'bg-red-100 text-red-600' : (item.status || '').includes('임시저장') ? 'bg-amber-100 text-amber-700' : item.status === PurchaseOrderSubCategory.APPROVED ? 'bg-blue-100 text-blue-600' : 'bg-slate-100 text-slate-500'}`}>{item.status}</span></td><td className="px-4 md:px-6 py-3 md:py-4 text-right"><div className="flex justify-end gap-3" onClick={e => e.stopPropagation()}><span className="text-[10px] font-bold text-amber-600 opacity-0 group-hover:opacity-100 transition-opacity">{(sub === PurchaseOrderSubCategory.REJECTED || (item.status || '').includes('임시저장')) ? '편집하기 →' : '보기 →'}</span>{(isMaster || (((item.status || '').includes('임시저장')) && (
+        <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden overflow-x-auto"><table className="w-full text-left min-w-[800px]"><thead><tr className="bg-slate-50 border-b border-slate-200"><th className="px-6 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest">{isEn ? 'Date' : '날짜'}</th><th className="px-6 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest">{isEn ? (isPO2 ? 'Title' : 'Model') : (isPO2 ? '제목' : '기종')}</th><th className="px-6 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-center">{isEn ? 'Recipient' : '수신처'}</th><th className="px-6 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-center">{isEn ? 'Status' : '결재상태'}</th><th className="px-6 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-right">{isEn ? 'Actions' : '작업'}</th></tr></thead><tbody className="divide-y divide-slate-100">{paginated.length === 0 ? (<tr><td colSpan={5} className="px-6 py-12 text-center text-slate-400 italic">{isEn ? 'No data.' : '데이터가 없습니다.'}</td></tr>) : (paginated.map(item => (<tr key={item.id} className="hover:bg-slate-50 transition-colors group cursor-pointer" onClick={() => { if (sub === PurchaseOrderSubCategory.REJECTED || (item.status || '').includes('임시저장')) handleEditItem(item); else setActiveItem(item); }}><td className="px-4 md:px-6 py-3 md:py-4 text-xs font-mono text-slate-500 whitespace-nowrap">{item.date}</td><td className="px-4 md:px-6 py-3 md:py-4 text-xs md:text-sm font-black text-black">{item.isResubmitted && <span className="text-red-600">{isEn ? '[Revised] ' : '[수정본] '}</span>}{item.title}</td><td className="px-4 md:px-6 py-3 md:py-4 text-center"><span className="text-xs font-bold text-slate-600">{item.recipient || "-"}</span></td><td className="px-4 md:px-6 py-3 md:py-4 text-center"><span className={`inline-block px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-tighter ${item.status === PurchaseOrderSubCategory.REJECTED ? 'bg-red-100 text-red-600' : (item.status || '').includes('임시저장') ? 'bg-amber-100 text-amber-700' : item.status === PurchaseOrderSubCategory.APPROVED ? 'bg-blue-100 text-blue-600' : 'bg-slate-100 text-slate-500'}`}>{getSubLabel(item.status)}</span></td><td className="px-4 md:px-6 py-3 md:py-4 text-right"><div className="flex justify-end gap-3" onClick={e => e.stopPropagation()}><span className="text-[10px] font-bold text-amber-600 opacity-0 group-hover:opacity-100 transition-opacity">{(sub === PurchaseOrderSubCategory.REJECTED || (item.status || '').includes('임시저장')) ? (isEn ? 'Edit →' : '편집하기 →') : (isEn ? 'View →' : '보기 →')}</span>{(isMaster || (((item.status || '').includes('임시저장')) && (
   (item.authorId || '').toUpperCase() === (currentUser.initials || '').toUpperCase() ||
   (item.authorId || '').toUpperCase() === (currentUser.id || '').toUpperCase() ||
   (item.authorId || '').toUpperCase() === (currentUser.loginId || '').toUpperCase()
@@ -2586,10 +2607,10 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
       {modal && (modal.type === 'DELETE_FILE' || modal.type === 'DELETE_STORAGE_FILE' || modal.type === 'ALERT') && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[9999] p-4 no-print text-center">
           <div className="bg-white rounded-3xl shadow-2xl p-8 max-w-sm w-full border border-slate-200 animate-in fade-in zoom-in duration-200">
-            <h3 className={`text-xl font-black mb-4 ${(modal.type || '').includes('DELETE') ? 'text-red-600' : 'text-black'}`}>{modal.type === 'ALERT' ? '알림' : '확인'}</h3>
+            <h3 className={`text-xl font-black mb-4 ${(modal.type || '').includes('DELETE') ? 'text-red-600' : 'text-black'}`}>{modal.type === 'ALERT' ? (isEn ? 'Notice' : '알림') : (isEn ? 'Confirm' : '확인')}</h3>
             <p className="text-slate-600 mb-8 font-medium leading-relaxed text-sm md:text-base text-center">{modal.message}</p>
             <div className="flex gap-3">
-              {modal.type === 'ALERT' ? <button onClick={modal.onConfirm} className="flex-1 py-3 bg-slate-900 text-white rounded-xl font-bold hover:bg-slate-800 transition-all">확인</button> : <><button onClick={() => setModal(null)} className="flex-1 py-3 bg-slate-100 text-slate-600 rounded-xl font-bold hover:bg-slate-200 transition-all">취소</button><button onClick={modal.onConfirm} className={`flex-1 py-3 text-white rounded-xl font-bold transition-all shadow-lg ${(modal.type || '').includes('DELETE') ? 'bg-red-600 hover:bg-red-700 shadow-red-100' : 'bg-blue-600 hover:bg-blue-700 shadow-blue-100'}`}>확인</button></>}
+              {modal.type === 'ALERT' ? <button onClick={modal.onConfirm} className="flex-1 py-3 bg-slate-900 text-white rounded-xl font-bold hover:bg-slate-800 transition-all">{isEn ? 'OK' : '확인'}</button> : <><button onClick={() => setModal(null)} className="flex-1 py-3 bg-slate-100 text-slate-600 rounded-xl font-bold hover:bg-slate-200 transition-all">{isEn ? 'Cancel' : '취소'}</button><button onClick={modal.onConfirm} className={`flex-1 py-3 text-white rounded-xl font-bold transition-all shadow-lg ${(modal.type || '').includes('DELETE') ? 'bg-red-600 hover:bg-red-700 shadow-red-100' : 'bg-blue-600 hover:bg-blue-700 shadow-blue-100'}`}>{isEn ? 'Confirm' : '확인'}</button></>}
             </div>
           </div>
         </div>
@@ -2598,17 +2619,17 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
       {isRejectModalOpen && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[200] flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl p-8 max-w-md w-full shadow-2xl animate-in fade-in zoom-in duration-300">
-            <h3 className="text-2xl font-black text-black mb-4">반송 사유 입력</h3>
-            <p className="text-slate-500 text-sm mb-6 font-medium">결재권자에게 전달할 반송 사유를 상세히 입력해 주세요.</p>
+            <h3 className="text-2xl font-black text-black mb-4">{isEn ? 'Enter Reject Reason' : '반송 사유 입력'}</h3>
+            <p className="text-slate-500 text-sm mb-6 font-medium">{isEn ? 'Please enter a detailed reason for rejecting this order.' : '결재권자에게 전달할 반송 사유를 상세히 입력해 주세요.'}</p>
             <textarea 
               value={rejectReasonText} 
               onChange={(e) => setRejectReasonText(e.target.value)} 
-              placeholder="여기에 사유를 입력하십시오..." 
+              placeholder={isEn ? 'Enter reason here...' : '여기에 사유를 입력하십시오...'} 
               className="w-full h-40 p-4 bg-slate-50 border border-slate-200 rounded-2xl outline-none focus:ring-2 focus:ring-red-500 font-bold mb-8"
             />
             <div className="flex gap-4">
-              <button onClick={() => { setIsRejectModalOpen(false); setItemToReject(null); }} className="flex-1 py-4 bg-slate-100 text-slate-600 rounded-xl font-black transition-all">취소</button>
-              <button onClick={confirmReject} className="flex-1 py-4 bg-red-600 text-white rounded-xl font-black transition-all shadow-lg hover:bg-red-700">반송 처리</button>
+              <button onClick={() => { setIsRejectModalOpen(false); setItemToReject(null); }} className="flex-1 py-4 bg-slate-100 text-slate-600 rounded-xl font-black transition-all">{isEn ? 'Cancel' : '취소'}</button>
+              <button onClick={confirmReject} className="flex-1 py-4 bg-red-600 text-white rounded-xl font-black transition-all shadow-lg hover:bg-red-700">{isEn ? 'Reject' : '반송 처리'}</button>
             </div>
           </div>
         </div>

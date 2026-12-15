@@ -50,6 +50,20 @@ const formatCompletionDate = (isoString: string, isVietnam: boolean = false) => 
 };
 
 const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUser, userAccounts, setView, dataVersion }) => {
+  const isEn = !!currentUser.englishMode;
+  const getSubLabel = (s: string) => {
+    if (!isEn) return s;
+    const map: Record<string, string> = {
+      [InjectionOrderSubCategory.CREATE]: 'Create Injection PO',
+      [InjectionOrderSubCategory.TEMPORARY]: 'Injection Drafts',
+      [InjectionOrderSubCategory.PENDING]: 'Injection Pending',
+      [InjectionOrderSubCategory.REJECTED]: 'Injection Rejected',
+      [InjectionOrderSubCategory.APPROVED]: 'Injection Approved',
+      [InjectionOrderSubCategory.DESTINATION]: 'AJ Injection PO',
+      [InjectionOrderSubCategory.INBOX]: 'Injection Inbox',
+    };
+    return map[s] || s;
+  };
   const [items, setItems] = useState<any[]>([]);
   const [activeItem, setActiveItem] = useState<any | null>(null);
   const [excelData, setExcelData] = useState<OrderRow[]>([]);
@@ -196,7 +210,7 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
           setExcelData(tableRows);
           setFooterText(footerRows);
         } else {
-          alert('엑셀 파일에서 헤더(MOLD, DN 등)를 찾을 수 없습니다.');
+          alert(isEn ? 'Could not find header row (MOLD, DN, etc.) in the Excel file.' : '엑셀 파일에서 헤더(MOLD, DN 등)를 찾을 수 없습니다.');
         }
       };
       reader.readAsArrayBuffer(file);
@@ -242,21 +256,26 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
     const targetInit = allowedInitials[role];
 
     if (userInit !== targetInit && userInit !== 'MASTER') {
-      alert(`해당 직위(${role === 'design' ? '설계' : role === 'director' ? '이사' : '대표'}) 승인 권한이 없습니다. (필요: ${targetInit} 또는 MASTER)`);
+      const roleLabel = isEn
+        ? (role === 'design' ? 'Design' : role === 'director' ? 'Director' : 'CEO')
+        : (role === 'design' ? '설계' : role === 'director' ? '이사' : '대표');
+      alert(isEn
+        ? `No approval permission for ${roleLabel}. (Required: ${targetInit} or MASTER)`
+        : `해당 직위(${roleLabel}) 승인 권한이 없습니다. (필요: ${targetInit} 또는 MASTER)`);
       return;
     }
 
     // Sequence check
     if (role === 'director' && !activeItem.stamps?.design) {
-      alert('설계 승인이 먼저 완료되어야 합니다.');
+      alert(isEn ? 'Design approval must be completed first.' : '설계 승인이 먼저 완료되어야 합니다.');
       return;
     }
     if (role === 'ceo' && !activeItem.stamps?.director) {
-      alert('이사 승인이 먼저 완료되어야 합니다.');
+      alert(isEn ? 'Director approval must be completed first.' : '이사 승인이 먼저 완료되어야 합니다.');
       return;
     }
 
-    if (!window.confirm('결재를 승인하시겠습니까?')) return;
+    if (!window.confirm(isEn ? 'Approve this document?' : '결재를 승인하시겠습니까?')) return;
 
     try {
       const now = new Date();
@@ -284,11 +303,11 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
       setItems(updatedItems.filter((item: any) => item.status === sub));
       
       if (isFinalStep) {
-        alert('최종 승인이 완료되어 결재완료 목록으로 이동합니다.');
+        alert(isEn ? 'Final approval completed. Moving to Approved list.' : '최종 승인이 완료되어 결재완료 목록으로 이동합니다.');
         setActiveItem(null);
         setView({ type: 'INJECTION_ORDER_MAIN', sub: InjectionOrderSubCategory.APPROVED });
       } else {
-        alert('결재 승인이 완료되었습니다.');
+        alert(isEn ? 'Approval completed.' : '결재 승인이 완료되었습니다.');
         setActiveItem(null);
       }
 
@@ -314,13 +333,13 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
       pushStateToCloud();
     } catch (err) {
       console.error('Error approving:', err);
-      alert('승인 처리 중 오류가 발생했습니다.');
+      alert(isEn ? 'An error occurred during approval.' : '승인 처리 중 오류가 발생했습니다.');
     }
   };
 
   const handleFinalConfirm = async () => {
     if (!activeItem) return;
-    if (!window.confirm('최종 확인하여 결재완료로 이동하시겠습니까?')) return;
+    if (!window.confirm(isEn ? 'Confirm and move to Approved list?' : '최종 확인하여 결재완료로 이동하시겠습니까?')) return;
 
     try {
       const now = new Date();
@@ -344,19 +363,19 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
       const tableName = activeItem.id?.startsWith('inj-') ? 'Injection_Take' : 'Injection_Order';
       await saveSingleDoc(tableName, updatedItem);
       
-      alert('최종 확인되었습니다. 사출 결재완료 목록으로 이동합니다.');
+      alert(isEn ? 'Confirmed. Moving to Injection Approved list.' : '최종 확인되었습니다. 사출 결재완료 목록으로 이동합니다.');
       setActiveItem(null);
       setView({ type: 'INJECTION_ORDER_MAIN', sub: InjectionOrderSubCategory.APPROVED });
       pushStateToCloud();
     } catch (err) {
       console.error('Error confirming:', err);
-      alert('확인 처리 중 오류가 발생했습니다.');
+      alert(isEn ? 'An error occurred while confirming.' : '확인 처리 중 오류가 발생했습니다.');
     }
   };
 
   const handleMoveToDestination = async () => {
     if (!activeItem) return;
-    if (!window.confirm('AJ사출발주 목록으로 이동하시겠습니까?')) return;
+    if (!window.confirm(isEn ? 'Move to AJ Injection PO list?' : 'AJ사출발주 목록으로 이동하시겠습니까?')) return;
 
     try {
       const now = new Date();
@@ -374,19 +393,19 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
       const tableName = activeItem.id?.startsWith('inj-') ? 'Injection_Take' : 'Injection_Order';
       await saveSingleDoc(tableName, updatedItem);
       
-      alert('AJ사출발주 목록으로 이동되었습니다.');
+      alert(isEn ? 'Moved to AJ Injection PO list.' : 'AJ사출발주 목록으로 이동되었습니다.');
       setActiveItem(null);
       setView({ type: 'INJECTION_ORDER_MAIN', sub: InjectionOrderSubCategory.DESTINATION });
       pushStateToCloud();
     } catch (err) {
       console.error('Error moving to destination:', err);
-      alert('이동 처리 중 오류가 발생했습니다.');
+      alert(isEn ? 'An error occurred while moving.' : '이동 처리 중 오류가 발생했습니다.');
     }
   };
 
   const handleMoveToInbox = async () => {
     if (!activeItem) return;
-    if (!window.confirm('사출 수신함 목록으로 이동하시겠습니까?')) return;
+    if (!window.confirm(isEn ? 'Move to Injection Inbox list?' : '사출 수신함 목록으로 이동하시겠습니까?')) return;
 
     try {
       const now = new Date();
@@ -404,19 +423,19 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
       const tableName = activeItem.id?.startsWith('inj-') ? 'Injection_Take' : 'Injection_Order';
       await saveSingleDoc(tableName, updatedItem);
       
-      alert('사출 수신함 목록으로 이동되었습니다.');
+      alert(isEn ? 'Moved to Injection Inbox list.' : '사출 수신함 목록으로 이동되었습니다.');
       setActiveItem(null);
       setView({ type: 'INJECTION_ORDER_MAIN', sub: InjectionOrderSubCategory.INBOX });
       pushStateToCloud();
     } catch (err) {
       console.error('Error moving to inbox:', err);
-      alert('이동 처리 중 오류가 발생했습니다.');
+      alert(isEn ? 'An error occurred while moving.' : '이동 처리 중 오류가 발생했습니다.');
     }
   };
 
   const handleRestoreFromInbox = async () => {
     if (!activeItem) return;
-    if (!window.confirm('이 문서를 다시 AJ사출발주서 목록으로 복구하시겠습니까?')) return;
+    if (!window.confirm(isEn ? 'Restore this document back to AJ Injection PO list?' : '이 문서를 다시 AJ사출발주서 목록으로 복구하시겠습니까?')) return;
 
     try {
       const targetStatus = activeItem.id?.startsWith('inj-') 
@@ -437,19 +456,19 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
       const tableName = activeItem.id?.startsWith('inj-') ? 'Injection_Take' : 'Injection_Order';
       await saveSingleDoc(tableName, updatedItem);
       
-      alert('AJ사출발주서 목록으로 복구되었습니다.');
+      alert(isEn ? 'Restored to AJ Injection PO list.' : 'AJ사출발주서 목록으로 복구되었습니다.');
       setActiveItem(null);
       setView({ type: 'INJECTION_ORDER_MAIN', sub: targetStatus });
       pushStateToCloud();
     } catch (err) {
       console.error('Error restoring from inbox:', err);
-      alert('복구 처리 중 오류가 발생했습니다.');
+      alert(isEn ? 'An error occurred while restoring.' : '복구 처리 중 오류가 발생했습니다.');
     }
   };
 
   const handleReject = async () => {
     if (!activeItem) return;
-    const reason = window.prompt('반송 사유를 입력해 주세요:');
+    const reason = window.prompt(isEn ? 'Please enter the rejection reason:' : '반송 사유를 입력해 주세요:');
     if (reason === null) return;
 
     try {
@@ -470,7 +489,7 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
       const tableName = activeItem.id?.startsWith('inj-') ? 'Injection_Take' : 'Injection_Order';
       await saveSingleDoc(tableName, updatedItem);
       
-      alert('반송되었습니다.');
+      alert(isEn ? 'Rejected.' : '반송되었습니다.');
       setActiveItem(null);
       pushStateToCloud();
     } catch (err) {
@@ -485,7 +504,7 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
     if (targetItem && targetItem.status === InjectionOrderSubCategory.REJECTED) {
       const userInit = (currentUser.initials || '').toUpperCase();
       if (userInit !== 'MASTER' && userInit !== '미숙') {
-        alert('반송 문서는 마스터 또는 미숙 권한자만 삭제할 수 있습니다.');
+        alert(isEn ? 'Only Master or authorized users can delete rejected documents.' : '반송 문서는 마스터 또는 미숙 권한자만 삭제할 수 있습니다.');
         return;
       }
     }
@@ -497,12 +516,12 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
       const userInit = (currentUser.initials || '').toUpperCase();
       const isMaster = currentUser.loginId === 'AJ5200' || userInit === 'MASTER';
       if (!isMaster && !isAuthor) {
-         alert('임시저장 된 문서는 작성자만 삭제할 수 있습니다.');
+         alert(isEn ? 'Only the author can delete draft documents.' : '임시저장 된 문서는 작성자만 삭제할 수 있습니다.');
          return;
       }
     }
 
-    if (!window.confirm('정말로 삭제하시겠습니까?')) return;
+    if (!window.confirm(isEn ? 'Are you sure you want to delete this?' : '정말로 삭제하시겠습니까?')) return;
     try {
       const updatedItems = allItems.filter((item: any) => item.id !== id);
       localStorage.setItem('ajin_injection_orders', JSON.stringify(updatedItems));
@@ -511,7 +530,7 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
       await deleteSingleDoc(tableName, id, targetItem);
       
       setItems(prev => prev.filter(item => item.id !== id));
-      alert('삭제되었습니다.');
+      alert(isEn ? 'Deleted.' : '삭제되었습니다.');
     } catch (err) {
       console.error('Error deleting:', err);
     }
@@ -519,11 +538,11 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
 
   const handleComplete = useCallback(async () => {
     if (excelData.length === 0) {
-      alert('업로드된 데이터가 없습니다.');
+      alert(isEn ? 'No uploaded data found.' : '업로드된 데이터가 없습니다.');
       return;
     }
 
-    if (!window.confirm('작성완료 하시겠습니까? 사출 결재대기로 이동됩니다.')) return;
+    if (!window.confirm(isEn ? 'Complete this order? It will move to Injection Pending.' : '작성완료 하시겠습니까? 사출 결재대기로 이동됩니다.')) return;
 
     try {
       const now = new Date();
@@ -559,15 +578,15 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
       // JANDI 알림
       sendJandiNotification('KR_PO', 'REQUEST', `[사출] ${fileName || 'Injection Order'}`, '형춘', now.toISOString().split('T')[0]);
 
-      alert('작성완료 되었습니다. 사출 결재대기 목록에서 확인하실 수 있습니다.');
+      alert(isEn ? 'Completed. You can check it in Injection Pending list.' : '작성완료 되었습니다. 사출 결재대기 목록에서 확인하실 수 있습니다.');
       
       // 이동 처리
       setView({ type: 'INJECTION_ORDER_MAIN', sub: InjectionOrderSubCategory.PENDING });
     } catch (err) {
       console.error('Error completing injection order:', err);
-      alert('저장 중 오류가 발생했습니다.');
+      alert(isEn ? 'An error occurred while saving.' : '저장 중 오류가 발생했습니다.');
     }
-  }, [excelData, fileName, currentUser, setView]);
+  }, [excelData, fileName, currentUser, setView, isEn]);
 
   const handlePrint = useCallback(() => {
     const content = document.querySelector('.injection-order-print')?.innerHTML;
@@ -675,28 +694,28 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
             <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-2" viewBox="0 0 20 20" fill="currentColor">
               <path fillRule="evenodd" d="M9.707 16.707a1 1 0 01-1.414 0l-6-6a1 1 0 010-1.414l6-6a1 1 0 011.414 1.414L5.414 9H17a1 1 0 110 2H5.414l4.293 4.293a1 1 0 010 1.414z" clipRule="evenodd" />
             </svg>
-            닫기
+            {isEn ? 'Close' : '닫기'}
           </button>
           
           <div className="flex gap-2">
             {sub === InjectionOrderSubCategory.PENDING && (
-              <button onClick={handleReject} className="px-4 py-2 bg-rose-500 text-white rounded-lg hover:bg-rose-600 font-bold text-sm shadow-lg shadow-rose-500/20">반송</button>
+              <button onClick={handleReject} className="px-4 py-2 bg-rose-500 text-white rounded-lg hover:bg-rose-600 font-bold text-sm shadow-lg shadow-rose-500/20">{isEn ? 'Reject' : '반송'}</button>
             )}
             {sub === InjectionOrderSubCategory.APPROVED && (
               <>
                 {activeItem.id?.startsWith('inj-') && (
-                  <button onClick={handleMoveToInbox} className="px-6 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 font-black text-sm shadow-lg shadow-orange-500/20">확인 (사출 수신함 이동)</button>
+                  <button onClick={handleMoveToInbox} className="px-6 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 font-black text-sm shadow-lg shadow-orange-500/20">{isEn ? 'Confirm (Move to Inbox)' : '확인 (사출 수신함 이동)'}</button>
                 )}
                 {!activeItem.id?.startsWith('inj-') && (
-                  <button onClick={handleMoveToDestination} className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-black text-sm shadow-lg shadow-blue-500/20">AJ사출발주 이동</button>
+                  <button onClick={handleMoveToDestination} className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-black text-sm shadow-lg shadow-blue-500/20">{isEn ? 'Move to AJ Injection PO' : 'AJ사출발주 이동'}</button>
                 )}
               </>
             )}
             {sub === InjectionOrderSubCategory.DESTINATION && (
-              <button onClick={handleMoveToInbox} className="px-6 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 font-black text-sm shadow-lg shadow-orange-500/20">수신 (사출 수신함 이동)</button>
+              <button onClick={handleMoveToInbox} className="px-6 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 font-black text-sm shadow-lg shadow-orange-500/20">{isEn ? 'Receive (Move to Inbox)' : '수신 (사출 수신함 이동)'}</button>
             )}
             {sub === InjectionOrderSubCategory.INBOX && (
-              <button onClick={handleRestoreFromInbox} className="px-6 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 font-black text-sm shadow-lg shadow-emerald-500/20">원위치 (AJ사출발주서로 복구)</button>
+              <button onClick={handleRestoreFromInbox} className="px-6 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 font-black text-sm shadow-lg shadow-emerald-500/20">{isEn ? 'Restore (To AJ Injection PO)' : '원위치 (AJ사출발주서로 복구)'}</button>
             )}
             <button onClick={() => {
               const selector = item.id?.startsWith('po-') ? '.injection-order-print-detail-order' : '.injection-order-print-detail-hidden';
@@ -784,7 +803,7 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
               <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-2" viewBox="0 0 20 20" fill="currentColor">
                 <path fillRule="evenodd" d="M5 4v3H4a2 2 0 00-2 2v3a2 2 0 002 2h1v2a2 2 0 002 2h6a2 2 0 002-2v-2h1a2 2 0 002-2V9a2 2 0 00-2-2h-1V4a2 2 0 00-2-2H7a2 2 0 00-2 2zm8 0H7v3h6V4zm0 8H7v4h6v-4z" clipRule="evenodd" />
               </svg>
-              PDF저장 / 인쇄
+              {isEn ? 'PDF Save / Print' : 'PDF저장 / 인쇄'}
             </button>
           </div>
         </div>
@@ -927,7 +946,7 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
           {/* Header Info Section */}
           {headerInfo.length > 0 && (
             <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm max-w-4xl overflow-hidden">
-              <h2 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3">업로드 파일 정보 (3~5행)</h2>
+              <h2 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3">{isEn ? 'Uploaded File Info (Rows 3-5)' : '업로드 파일 정보 (3~5행)'}</h2>
               <div className="space-y-1.5">
                 {headerInfo.map((row: any[], idx: number) => (
                   <div key={idx} className="flex flex-wrap gap-x-6 gap-y-1 text-[13px] font-bold text-slate-700 border-b border-slate-50 last:border-0 pb-1.5 last:pb-0">
@@ -943,7 +962,7 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
           {/* Data Table Section */}
           <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
             <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/50 flex items-center justify-between">
-              <h2 className="text-sm font-black text-slate-900 uppercase tracking-widest">발주 품목 리스트</h2>
+              <h2 className="text-sm font-black text-slate-900 uppercase tracking-widest">{isEn ? 'Order Items List' : '발주 품목 리스트'}</h2>
               <span className="text-[10px] font-bold text-slate-400 bg-white px-2 py-1 rounded-md border border-slate-200">TOTAL: {data.length} ITEMS</span>
             </div>
             <div className="overflow-x-auto">
@@ -1028,7 +1047,7 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
           {/* Footer Text Section */}
           {footer.length > 0 && (
             <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
-              <h2 className="text-sm font-black text-slate-400 uppercase tracking-widest mb-4">추가 정보 (Footer Text)</h2>
+              <h2 className="text-sm font-black text-slate-400 uppercase tracking-widest mb-4">{isEn ? 'Additional Info (Footer Text)' : '추가 정보 (Footer Text)'}</h2>
               <div className="space-y-1">
                 {footer.map((line: string, idx: number) => (
                   <p key={idx} className="text-[15px] text-slate-600 font-medium">{line}</p>
@@ -1369,13 +1388,13 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
         <div className="flex-1 overflow-y-auto p-8 space-y-6 custom-scrollbar bg-slate-50">
           <div className="flex items-center justify-between mb-8">
             <div>
-              <h2 className="text-3xl font-black text-slate-900 tracking-tight">사출 수신함 (Rooms)</h2>
-              <p className="text-slate-500 font-bold mt-1">수신처별로 분류된 발주서 보관함입니다.</p>
+              <h2 className="text-3xl font-black text-slate-900 tracking-tight">{isEn ? 'Injection Inbox (Rooms)' : '사출 수신함 (Rooms)'}</h2>
+              <p className="text-slate-500 font-bold mt-1">{isEn ? 'Purchase order archive organized by recipient.' : '수신처별로 분류된 발주서 보관함입니다.'}</p>
             </div>
             <div className="relative w-80">
               <input 
                 type="text"
-                placeholder="수신처 검색..."
+                placeholder={isEn ? 'Search recipient...' : '수신처 검색...'}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="w-full pl-4 pr-10 py-2.5 bg-white border border-slate-200 rounded-full text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-sm"
@@ -1402,7 +1421,7 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
                     <span className="px-3 py-1 bg-slate-100 text-slate-600 rounded-full text-xs font-black">{roomItems.length} ITEMS</span>
                   </div>
                   <h3 className="text-xl font-black text-slate-900 mb-2 group-hover:text-orange-600 transition-colors">{room}</h3>
-                  <p className="text-xs text-slate-400 font-bold uppercase tracking-widest">수신처 발주서</p>
+                  <p className="text-xs text-slate-400 font-bold uppercase tracking-widest">{isEn ? 'Recipient PO' : '수신처 발주서'}</p>
                   
                   <div className="mt-6 flex -space-x-2 overflow-hidden">
                     {roomItems.slice(0, 4).map((item, i) => (
@@ -1444,14 +1463,14 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
               </button>
             )}
             <h2 className="text-3xl font-black text-slate-900 tracking-tight">
-              {sub === InjectionOrderSubCategory.INBOX && selectedRoom ? `${selectedRoom} 수신함` : sub}
+              {sub === InjectionOrderSubCategory.INBOX && selectedRoom ? (isEn ? `${selectedRoom} Inbox` : `${selectedRoom} 수신함`) : getSubLabel(sub)}
             </h2>
           </div>
           
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="flex items-center gap-4">
               <span className="text-sm font-bold text-slate-500">
-                총 {filteredItems.length}건
+                {isEn ? `Total ${filteredItems.length}` : `총 ${filteredItems.length}건`}
               </span>
               <div className="h-4 w-[1px] bg-slate-200" />
               <div className="flex bg-slate-100 p-1 rounded-lg">
@@ -1461,7 +1480,7 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
                     viewMode === 'icon' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'
                   }`}
                 >
-                  아이콘
+                  {isEn ? 'Grid' : '아이콘'}
                 </button>
                 <button 
                   onClick={() => setViewMode('list')}
@@ -1469,7 +1488,7 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
                     viewMode === 'list' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'
                   }`}
                 >
-                  리스트
+                  {isEn ? 'List' : '리스트'}
                 </button>
               </div>
             </div>
@@ -1477,7 +1496,7 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
             <div className="relative w-full md:w-80">
               <input 
                 type="text"
-                placeholder="제목 또는 수신처 검색..."
+                placeholder={isEn ? 'Search title or recipient...' : '제목 또는 수신처 검색...'}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="w-full pl-4 pr-10 py-2.5 bg-white border border-slate-200 rounded-full text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-sm"
@@ -1491,7 +1510,7 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
         
         {filteredItems.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-32 bg-slate-50/50 rounded-3xl border-2 border-dashed border-slate-200">
-            <p className="text-slate-400 font-bold italic">데이터가 없습니다.</p>
+            <p className="text-slate-400 font-bold italic">{isEn ? 'No data.' : '데이터가 없습니다.'}</p>
           </div>
         ) : viewMode === 'icon' ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
@@ -1514,7 +1533,7 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
                       item.status === InjectionOrderSubCategory.REJECTED ? 'bg-rose-50 text-rose-600' :
                       'bg-blue-50 text-blue-600'
                     }`}>
-                      {item.status}
+                      {getSubLabel(item.status)}
                     </span>
                   </div>
                 </div>
@@ -1526,11 +1545,11 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
                     </span>
                   )}
                 </h3>
-                <p className="text-xs text-slate-500 font-bold mb-4">작성자: {item.authorId}</p>
+                <p className="text-xs text-slate-500 font-bold mb-4">{isEn ? 'Author:' : '작성자:'} {item.authorId}</p>
                 
                 {item.status === InjectionOrderSubCategory.REJECTED && item.rejectReason && (
                   <div className="mb-4 p-3 bg-rose-50 rounded-2xl border border-rose-100">
-                    <p className="text-[10px] font-black text-rose-400 uppercase tracking-widest mb-1">반송 사유</p>
+                    <p className="text-[10px] font-black text-rose-400 uppercase tracking-widest mb-1">{isEn ? 'Reject Reason' : '반송 사유'}</p>
                     <p className="text-xs text-rose-600 font-bold line-clamp-2 leading-relaxed">{item.rejectReason}</p>
                   </div>
                 )}
@@ -1562,12 +1581,12 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
             <table className="w-full border-collapse text-left">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200">
-                  <th className="px-6 py-4 text-xs font-black text-slate-500 uppercase tracking-widest">상태</th>
-                  <th className="px-6 py-4 text-xs font-black text-slate-500 uppercase tracking-widest">제목</th>
-                  <th className="px-6 py-4 text-xs font-black text-slate-500 uppercase tracking-widest">작성자</th>
-                  <th className="px-6 py-4 text-xs font-black text-slate-500 uppercase tracking-widest">날짜</th>
-                  <th className="px-6 py-4 text-xs font-black text-slate-500 uppercase tracking-widest">결재현황</th>
-                  <th className="px-6 py-4 text-xs font-black text-slate-500 uppercase tracking-widest text-right">관리</th>
+                  <th className="px-6 py-4 text-xs font-black text-slate-500 uppercase tracking-widest">{isEn ? 'Status' : '상태'}</th>
+                  <th className="px-6 py-4 text-xs font-black text-slate-500 uppercase tracking-widest">{isEn ? 'Title' : '제목'}</th>
+                  <th className="px-6 py-4 text-xs font-black text-slate-500 uppercase tracking-widest">{isEn ? 'Author' : '작성자'}</th>
+                  <th className="px-6 py-4 text-xs font-black text-slate-500 uppercase tracking-widest">{isEn ? 'Date' : '날짜'}</th>
+                  <th className="px-6 py-4 text-xs font-black text-slate-500 uppercase tracking-widest">{isEn ? 'Approval' : '결재현황'}</th>
+                  <th className="px-6 py-4 text-xs font-black text-slate-500 uppercase tracking-widest text-right">{isEn ? 'Manage' : '관리'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -1579,7 +1598,7 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
                         item.status === InjectionOrderSubCategory.REJECTED ? 'bg-rose-50 text-rose-600' :
                         'bg-blue-50 text-blue-600'
                       }`}>
-                        {item.status}
+                        {getSubLabel(item.status)}
                       </span>
                     </td>
                     <td className="px-6 py-4">
@@ -1596,7 +1615,7 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
                           </span>
                         </div>
                         {item.status === InjectionOrderSubCategory.REJECTED && item.rejectReason && (
-                          <span className="text-[10px] text-rose-500 font-bold mt-1">반송: {item.rejectReason}</span>
+                          <span className="text-[10px] text-rose-500 font-bold mt-1">{isEn ? 'Rejected:' : '반송:'} {item.rejectReason}</span>
                         )}
                       </div>
                     </td>
@@ -1685,9 +1704,9 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-1" viewBox="0 0 20 20" fill="currentColor">
               <path fillRule="evenodd" d="M9.707 16.707a1 1 0 01-1.414 0l-6-6a1 1 0 010-1.414l6-6a1 1 0 011.414 1.414L5.414 9H17a1 1 0 110 2H5.414l4.293 4.293a1 1 0 010 1.414z" clipRule="evenodd" />
             </svg>
-            뒤로가기
+            {isEn ? 'Back' : '뒤로가기'}
           </button>
-          <h2 className="text-lg font-black text-slate-800">사출발주서 불러오기</h2>
+          <h2 className="text-lg font-black text-slate-800">{isEn ? 'Load Injection Order' : '사출발주서 불러오기'}</h2>
           <div className="w-20"></div>
         </div>
         <div className="flex-1 overflow-auto">
@@ -1707,8 +1726,8 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
       <div className="p-6 bg-white border-b border-slate-200 shrink-0">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-black text-slate-900 tracking-tight">사출 발주서 (Injection Order)</h1>
-            <p className="text-sm text-slate-500 font-medium">엑셀 파일을 업로드하여 발주서를 작성하고 승인합니다.</p>
+            <h1 className="text-2xl font-black text-slate-900 tracking-tight">{isEn ? 'Injection Order' : '사출 발주서 (Injection Order)'}</h1>
+            <p className="text-sm text-slate-500 font-medium">{isEn ? 'Upload an Excel file to create and approve an injection order.' : '엑셀 파일을 업로드하여 발주서를 작성하고 승인합니다.'}</p>
           </div>
           <div className="flex items-center gap-3">
             <button 
@@ -1718,13 +1737,13 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
               <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-2" viewBox="0 0 20 20" fill="currentColor">
                 <path d="M7 3a1 1 0 000 2h6a1 1 0 100-2H7zM4 7a1 1 0 011-1h10a1 1 0 110 2H5a1 1 0 01-1-1zM2 11a2 2 0 012-2h12a2 2 0 012 2v4a2 2 0 01-2 2H4a2 2 0 01-2-2v-4z" />
               </svg>
-              불러오기
+              {isEn ? 'Load Order' : '불러오기'}
             </button>
             <label className="flex items-center px-5 py-2.5 bg-blue-600 text-white rounded-xl cursor-pointer hover:bg-blue-700 transition-all shadow-lg shadow-blue-500/20 font-bold text-sm">
               <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-2" viewBox="0 0 20 20" fill="currentColor">
                 <path fillRule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zM6.293 6.707a1 1 0 010-1.414l3-3a1 1 0 011.414 0l3 3a1 1 0 01-1.414 1.414L11 5.414V13a1 1 0 11-2 0V5.414L7.707 6.707a1 1 0 01-1.414 0z" clipRule="evenodd" />
               </svg>
-              엑셀 업로드
+              {isEn ? 'Upload Excel' : '엑셀 업로드'}
               <input type="file" accept=".xlsx, .xls" onChange={handleFileUpload} className="hidden" />
             </label>
             {excelData.length > 0 && (
@@ -1733,13 +1752,13 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
                   <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-2" viewBox="0 0 20 20" fill="currentColor">
                     <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
                   </svg>
-                  작성완료
+                  {isEn ? 'Complete' : '작성완료'}
                 </button>
                 <button onClick={handlePrint} className="px-5 py-2.5 bg-white border border-slate-200 text-slate-700 rounded-xl hover:bg-slate-50 transition-all font-bold text-sm flex items-center shadow-sm">
                   <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-2" viewBox="0 0 20 20" fill="currentColor">
                     <path fillRule="evenodd" d="M5 4v3H4a2 2 0 00-2 2v3a2 2 0 002 2h1v2a2 2 0 002 2h6a2 2 0 002-2v-2h1a2 2 0 002-2V9a2 2 0 00-2-2h-1V4a2 2 0 00-2-2H7a2 2 0 00-2 2zm8 0H7v3h6V4zm0 8H7v4h6v-4z" clipRule="evenodd" />
                   </svg>
-                  PDF저장 / 인쇄
+                  {isEn ? 'PDF Save / Print' : 'PDF저장 / 인쇄'}
                 </button>
               </>
             )}
@@ -1790,7 +1809,7 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
             {/* Excel Rows 3-5 Info (UI View) */}
             {headerInfoRows.length > 0 && (
               <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm max-w-4xl overflow-hidden">
-                <h2 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3">업로드 파일 정보 (3~5행)</h2>
+                <h2 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3">{isEn ? 'Uploaded File Info (Rows 3-5)' : '업로드 파일 정보 (3~5행)'}</h2>
                 <div className="space-y-1.5">
                   {headerInfoRows.map((row, idx) => (
                     <div key={idx} className="flex flex-wrap gap-x-6 gap-y-1 text-[13px] font-bold text-slate-700 border-b border-slate-50 last:border-0 pb-1.5 last:pb-0">
@@ -1806,7 +1825,7 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
             {/* Data Table Section */}
             <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
               <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/50 flex items-center justify-between">
-                <h2 className="text-sm font-black text-slate-900 uppercase tracking-widest">발주 품목 리스트</h2>
+                <h2 className="text-sm font-black text-slate-900 uppercase tracking-widest">{isEn ? 'Order Items List' : '발주 품목 리스트'}</h2>
                 <span className="text-[10px] font-bold text-slate-400 bg-white px-2 py-1 rounded-md border border-slate-200">TOTAL: {excelData.length} ITEMS</span>
               </div>
               <div className="overflow-x-auto">
@@ -1891,7 +1910,7 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
             {/* Footer Text Section */}
             {footerText.length > 0 && (
               <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
-                <h2 className="text-sm font-black text-slate-400 uppercase tracking-widest mb-4">추가 정보 (Footer Text)</h2>
+                <h2 className="text-sm font-black text-slate-400 uppercase tracking-widest mb-4">{isEn ? 'Additional Info (Footer Text)' : '추가 정보 (Footer Text)'}</h2>
                 <div className="space-y-1">
                   {footerText.map((line, idx) => (
                     <p key={idx} className="text-[15px] text-slate-600 font-medium">{line}</p>
@@ -2040,10 +2059,10 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 13h6m-3-3v6m5 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
               </svg>
             </div>
-            <h3 className="text-xl font-black text-slate-900 mb-2">데이터가 없습니다.</h3>
-            <p className="text-slate-500 font-medium max-w-xs mx-auto mb-8">엑셀 파일을 업로드하여 발주서 작성을 시작하십시오.</p>
+            <h3 className="text-xl font-black text-slate-900 mb-2">{isEn ? 'No data.' : '데이터가 없습니다.'}</h3>
+            <p className="text-slate-500 font-medium max-w-xs mx-auto mb-8">{isEn ? 'Upload an Excel file to create an injection order.' : '엑셀 파일을 업로드하여 발주서 작성을 시작하십시오.'}</p>
             <label className="inline-flex items-center px-8 py-3 bg-slate-900 text-white rounded-2xl cursor-pointer hover:bg-black transition-all shadow-xl shadow-slate-900/10 font-black text-sm uppercase tracking-widest">
-              파일 선택하기
+              {isEn ? 'Select File' : '파일 선택하기'}
               <input type="file" accept=".xlsx, .xls" onChange={handleFileUpload} className="hidden" />
             </label>
           </div>
