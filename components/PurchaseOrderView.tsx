@@ -935,7 +935,14 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
   const handleUpdateHeaderRow = (idx: number, val: string) => { const newRows = [...po1HeaderRows]; newRows[idx] = val; setPo1HeaderRows(newRows); };
 
   const handleCellMouseDown = (r: number, c: number) => { setPo1Selection({ sR: r, sC: c, eR: r, eC: c }); setIsDragging(true); };
-  const handleCellMouseEnter = (r: number, c: number) => { if (isDragging && po1Selection) { setPo1Selection({ ...po1Selection, eR: r, eC: c }); } };
+  const handleCellMouseEnter = (r: number, c: number) => {
+    if (isDragging && po1Selection) {
+      if (r !== po1Selection.sR || c !== po1Selection.sC) {
+        window.getSelection()?.removeAllRanges();
+      }
+      setPo1Selection({ ...po1Selection, eR: r, eC: c });
+    }
+  };
   const handleMouseUp = () => setIsDragging(false);
 
   useEffect(() => {
@@ -1041,17 +1048,18 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
   useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
       const canEdit = isWritingAnyPO || !!editingItemId;
+      const activeTag = document.activeElement?.tagName;
+      const isInputFocused = activeTag === 'INPUT' || activeTag === 'TEXTAREA';
+      const isMultiCell = !!po1Selection && (po1Selection.sR !== po1Selection.eR || po1Selection.sC !== po1Selection.eC);
+
       if (canEdit) {
           if (e.key === 'F4') {
               e.preventDefault(); handleMerge();
           }
-          if (e.key === 'Delete' && po1Selection) {
+          if (e.key === 'Delete' && po1Selection && (!isInputFocused || isMultiCell)) {
               e.preventDefault(); handleClearSelectionText();
           }
       }
-
-      const activeTag = document.activeElement?.tagName;
-      const isInputFocused = activeTag === 'INPUT' || activeTag === 'TEXTAREA';
 
       if (!isInputFocused && po1Selection) {
         if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {

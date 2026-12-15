@@ -24,6 +24,8 @@ import Dashboard from './components/Dashboard';
 import { NoticeBoardView } from './components/NoticeBoardView';
 import { TrashView } from './components/TrashView';
 import { InjectionSearchView } from './components/InjectionSearchView';
+import { StaleDraftModal } from './components/StaleDraftModal';
+import { PageGuideButton } from './components/PageGuideButton';
 import { pullStateFromCloud, pushStateToCloud, supabase, subscribeToRealtime, cleanExpiredTrash } from './supabase';
 import { runTenDayAutoArchive } from './utils/autoArchive';
 
@@ -207,6 +209,9 @@ const App: React.FC = () => {
         <Header userName={currentUser.initials} isMaster={isMaster} onLogout={handleLogout} onSettings={() => isMaster && handleSetView({ type: 'SETTINGS' })} onHome={() => handleSetView({ type: 'DASHBOARD' })} onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)} isSyncing={isSyncing} />
         <main className="flex-1 overflow-y-auto p-2 md:p-10 landscape:p-4 landscape:md:p-6 custom-scrollbar">
           <div className="max-w-7xl mx-auto w-full">
+            <div className="no-print mb-2 flex items-center justify-start">
+              <PageGuideButton currentView={view} userInitials={currentUser.initials} />
+            </div>
             {view.type === 'DASHBOARD' && <Dashboard user={currentUser} setView={handleSetView} dataVersion={dataVersion} />}
             {view.type === 'ORDER' && <OrderView key={`order-${view.sub}`} sub={view.sub} currentUser={currentUser} userAccounts={userAccounts} setView={handleSetView} dataVersion={dataVersion} />}
             {view.type === 'INVOICE' && <InvoiceView key={`invoice-${view.sub}`} sub={view.sub} currentUser={currentUser} setView={handleSetView} dataVersion={dataVersion} />}
@@ -215,7 +220,7 @@ const App: React.FC = () => {
             {view.type === 'INJECTION_SEARCH' && <InjectionSearchView currentUser={currentUser} setView={handleSetView} dataVersion={dataVersion} />}
             {view.type === 'VIETNAM' && <VietnamOrderView key={`vietnam-${view.sub}`} sub={view.sub} currentUser={currentUser} setView={handleSetView} dataVersion={dataVersion} />}
             {view.type === 'NATIONAL_INVOICE' && <NationalInvoice key="national-invoice" sub={view.sub as NationalInvoiceSubCategory} editId={view.editId} currentUser={currentUser} setView={handleSetView} dataVersion={dataVersion} />}
-            {view.type === 'SHIPPING_REPORT' && <ShippingReportView key={`shipping-${view.sub}`} sub={view.sub as any} currentUser={currentUser} setView={handleSetView} dataVersion={dataVersion} />}
+            {view.type === 'SHIPPING_REPORT' && <ShippingReportView key={`shipping-${view.sub}-${view.editId || ''}`} sub={view.sub as any} editId={view.editId} currentUser={currentUser} setView={handleSetView} dataVersion={dataVersion} />}
             {view.type === 'STORAGE' && <PurchaseOrderView key="storage-view" sub={PurchaseOrderSubCategory.UPLOAD} currentUser={currentUser} setView={handleSetView} dataVersion={dataVersion} />}
             {view.type === 'NOTICE_BOARD' && <NoticeBoardView key="notice-board-view" currentUser={currentUser} dataVersion={dataVersion} />}
             {view.type === 'TRASH' && <TrashView currentUser={currentUser} setView={handleSetView} dataVersion={dataVersion} />}
@@ -223,6 +228,12 @@ const App: React.FC = () => {
           </div>
         </main>
       </div>
+      <StaleDraftModal
+        currentUser={currentUser}
+        dataVersion={dataVersion}
+        setView={handleSetView}
+        onDataUpdated={() => setDataVersion(v => v + 1)}
+      />
     </div>
   );
 };

@@ -109,6 +109,7 @@ const RenderDocumentTable = React.memo(({
     order.status === OrderSubCategory.APPROVED || 
     (order.status || '').includes('완료')
   );
+  const canSelectCells = !isPreviewing && (!isLocked || (!isFinalApproved && !order?.stamps?.final));
 
   const showManager = location === 'SEOUL';
   const showDirector = location === 'SEOUL';
@@ -344,10 +345,10 @@ const RenderDocumentTable = React.memo(({
                         key={cIdx} 
                         rowSpan={merge?.rS || 1} 
                         colSpan={merge?.cS || 1}
-                        onMouseDown={() => !isPreviewing && !isLocked && handleCellMouseDown(idx, cIdx)}
-                        onMouseEnter={() => !isPreviewing && !isLocked && handleCellMouseEnter(idx, cIdx)}
+                        onMouseDown={() => canSelectCells && handleCellMouseDown(idx, cIdx)}
+                        onMouseEnter={() => canSelectCells && handleCellMouseEnter(idx, cIdx)}
                         style={{ ...borderStyles }}
-                        className={`border border-slate-900 p-0 align-top relative transition-all ${isSelected ? 'bg-blue-100 ring-1 ring-blue-400 z-10' : ''}`}
+                        className={`border border-slate-900 p-0 align-top relative transition-all ${isSelected && canSelectCells ? 'bg-blue-100 ring-1 ring-blue-400 z-10' : ''}`}
                       >
                         {/* fixed setSelection being undefined here by adding it to props */}
                         <AutoExpandingTextarea 
@@ -899,6 +900,7 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
         return o;
       });
       saveOrders(updated, updatedDoc);
+      if (updatedDoc) setActiveOrder(updatedDoc);
     }
     setSelection(null);
   }, [selection, merges, takeSnapshot, activeOrder, editingOrderId]);
@@ -926,6 +928,7 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
         return o;
       });
       saveOrders(updated, updatedDoc);
+      if (updatedDoc) setActiveOrder(updatedDoc);
     }
     setSelection(null);
   }, [selection, merges, takeSnapshot, activeOrder, editingOrderId]);
@@ -949,6 +952,7 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
         return o;
       });
       saveOrders(updated, updatedDoc);
+      if (updatedDoc) setActiveOrder(updatedDoc);
     }
   }, [selection, aligns, takeSnapshot, activeOrder, editingOrderId]);
 
@@ -978,7 +982,7 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
       }
     }
     setBorders(newBorders);
-    if (activeOrder) {
+    if (activeOrder && !editingOrderId) {
       const currentFullList = JSON.parse(localStorage.getItem('ajin_orders') || '[]');
       let updatedDoc: OrderItem | undefined;
       const updated = currentFullList.map((o: OrderItem) => {
@@ -989,6 +993,7 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
         return o;
       });
       saveOrders(updated, updatedDoc);
+      if (updatedDoc) setActiveOrder(updatedDoc);
     }
   }, [selection, borders, takeSnapshot, activeOrder, editingOrderId]);
 
@@ -1030,6 +1035,7 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
       });
     } else {
       const currentFullList = JSON.parse(localStorage.getItem('ajin_orders') || '[]');
+      let updatedDoc: OrderItem | undefined;
       const updatedList = currentFullList.map((o: OrderItem) => {
         if (o.id === activeOrder.id) {
           const nextRows = [...o.rows];
@@ -1037,14 +1043,13 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
             if (!nextRows[r]) continue;
             for (let c = minC; c <= maxC; c++) { if (c < fields.length) nextRows[r] = { ...nextRows[r], [fields[c]]: '', modLog: { userId: currentUser.initials, timestamp: getCurrentTime(), type: 'EDIT' as const } }; }
           }
-          return { ...o, rows: nextRows };
+          updatedDoc = { ...o, rows: nextRows };
+          return updatedDoc;
         }
         return o;
       });
-      saveOrders(updatedList);
-      // Fixed "Cannot find name 'order'" error by changing it to activeOrder.id
-      const nextActive = updatedList.find((o: OrderItem) => o.id === activeOrder.id);
-      if (nextActive) setActiveOrder(nextActive);
+      saveOrders(updatedList, updatedDoc);
+      if (updatedDoc) setActiveOrder(updatedDoc);
     }
     setSelection(null);
   }, [selection, activeOrder, takeSnapshot, currentUser.initials, editingOrderId, originalRejectedOrder]);
@@ -1168,7 +1173,14 @@ const OrderView: React.FC<OrderViewProps> = ({ sub, currentUser, userAccounts, s
   };
 
   const handleCellMouseDown = (r: number, c: number) => { setSelection({ sR: r, sC: c, eR: r, eC: c }); setIsDragging(true); };
-  const handleCellMouseEnter = (r: number, c: number) => { if (isDragging && selection) setSelection({ ...selection, eR: r, eC: c }); };
+  const handleCellMouseEnter = (r: number, c: number) => {
+    if (isDragging && selection) {
+      if (r !== selection.sR || c !== selection.sC) {
+        window.getSelection()?.removeAllRanges();
+      }
+      setSelection({ ...selection, eR: r, eC: c });
+    }
+  };
   const handleMouseUp = () => setIsDragging(false);
 
   useEffect(() => {

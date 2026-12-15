@@ -349,7 +349,10 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
   useEffect(() => {
     if (sub === NationalInvoiceSubCategory.CREATE) {
       if (editId) {
-        const item = items.find(i => i.id === editId);
+        const sourceItems: NationalInvoiceItem[] = items.length > 0
+          ? items
+          : JSON.parse(localStorage.getItem('ajin_national_invoices') || '[]');
+        const item = sourceItems.find(i => i.id === editId);
         if (item && formData.id !== editId) {
           const loadedItem: NationalInvoiceItem = {
             ...item,
@@ -372,7 +375,7 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
         setHistoryIndex(0);
       }
     }
-  }, [sub, editId]);
+  }, [sub, editId, items]);
 
   // Remember page numbers per subcategory so viewing an invoice and returning doesn't reset to page 1
   const pageMapRef = useRef<Record<string, number>>({});
@@ -1402,6 +1405,10 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
       authorId: formData.authorId || currentUser.id,
       authorInitials: formData.authorInitials || currentUser.initials,
       createdAt: isUpdate ? formData.createdAt! : new Date().toISOString(),
+      ...(!isCompleting ? {
+        modifiedByInitials: currentUser.initials,
+        modifiedAt: new Date().toISOString()
+      } : {}),
       ...(isCompleting && !wasAlreadyCompleted ? {
         completedByInitials: currentUser.initials,
         completedAt: new Date().toISOString(),

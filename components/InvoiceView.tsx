@@ -219,12 +219,15 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
       const data = JSON.parse(last);
       if (activeInvoice) {
         const currentFullList = JSON.parse(localStorage.getItem('ajin_invoices') || '[]');
-        const updated = currentFullList.map((inv: InvoiceItem) => 
-          inv.id === activeInvoice.id ? { ...inv, rows: data.rows, merges: data.merges, aligns: data.aligns, borders: data.borders } : inv
-        );
-        localStorage.setItem('ajin_invoices', JSON.stringify(updated));
-        setInvoices(updated);
-        const nextActive = updated.find((i: InvoiceItem) => i.id === activeInvoice.id);
+        let nextActive: InvoiceItem | undefined;
+        const updated = currentFullList.map((inv: InvoiceItem) => {
+          if (inv.id === activeInvoice.id) {
+            nextActive = { ...inv, rows: data.rows, merges: data.merges, aligns: data.aligns, borders: data.borders };
+            return nextActive;
+          }
+          return inv;
+        });
+        saveInvoices(updated, nextActive);
         if (nextActive) setActiveInvoice(nextActive);
       } else {
         setFormRows(data.rows);
@@ -314,10 +317,16 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
     setBorders(newBorders);
     if (activeInvoice) {
       const currentFullList = JSON.parse(localStorage.getItem('ajin_invoices') || '[]');
-      const updated = currentFullList.map((inv: InvoiceItem) => inv.id === activeInvoice.id ? { ...inv, borders: newBorders } : inv);
-      localStorage.setItem('ajin_invoices', JSON.stringify(updated));
-      setInvoices(updated);
-      
+      let updatedDoc: InvoiceItem | undefined;
+      const updated = currentFullList.map((inv: InvoiceItem) => {
+        if (inv.id === activeInvoice.id) {
+          updatedDoc = { ...inv, borders: newBorders };
+          return updatedDoc;
+        }
+        return inv;
+      });
+      saveInvoices(updated, updatedDoc);
+      if (updatedDoc) setActiveInvoice(updatedDoc);
     }
   }, [selection, borders, takeSnapshot, activeInvoice]);
 
@@ -452,10 +461,16 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
     setMerges(newMerges);
     if (activeInvoice) {
       const currentFullList = JSON.parse(localStorage.getItem('ajin_invoices') || '[]');
-      const updated = currentFullList.map((inv: InvoiceItem) => inv.id === activeInvoice.id ? { ...inv, merges: newMerges } : inv);
-      localStorage.setItem('ajin_invoices', JSON.stringify(updated));
-      setInvoices(updated);
-      
+      let updatedDoc: InvoiceItem | undefined;
+      const updated = currentFullList.map((inv: InvoiceItem) => {
+        if (inv.id === activeInvoice.id) {
+          updatedDoc = { ...inv, merges: newMerges };
+          return updatedDoc;
+        }
+        return inv;
+      });
+      saveInvoices(updated, updatedDoc);
+      if (updatedDoc) setActiveInvoice(updatedDoc);
     }
     setSelection(null);
   }, [selection, merges, takeSnapshot, activeInvoice]);
@@ -475,10 +490,16 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
     setMerges(newMerges);
     if (activeInvoice) {
       const currentFullList = JSON.parse(localStorage.getItem('ajin_invoices') || '[]');
-      const updated = currentFullList.map((inv: InvoiceItem) => inv.id === activeInvoice.id ? { ...inv, merges: newMerges } : inv);
-      localStorage.setItem('ajin_invoices', JSON.stringify(updated));
-      setInvoices(updated);
-      
+      let updatedDoc: InvoiceItem | undefined;
+      const updated = currentFullList.map((inv: InvoiceItem) => {
+        if (inv.id === activeInvoice.id) {
+          updatedDoc = { ...inv, merges: newMerges };
+          return updatedDoc;
+        }
+        return inv;
+      });
+      saveInvoices(updated, updatedDoc);
+      if (updatedDoc) setActiveInvoice(updatedDoc);
     }
     setSelection(null);
   }, [selection, merges, takeSnapshot, activeInvoice]);
@@ -494,10 +515,16 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
     setAligns(newAligns);
     if (activeInvoice) {
       const currentFullList = JSON.parse(localStorage.getItem('ajin_invoices') || '[]');
-      const updated = currentFullList.map((inv: InvoiceItem) => inv.id === activeInvoice.id ? { ...inv, aligns: newAligns } : inv);
-      localStorage.setItem('ajin_invoices', JSON.stringify(updated));
-      setInvoices(updated);
-      
+      let updatedDoc: InvoiceItem | undefined;
+      const updated = currentFullList.map((inv: InvoiceItem) => {
+        if (inv.id === activeInvoice.id) {
+          updatedDoc = { ...inv, aligns: newAligns };
+          return updatedDoc;
+        }
+        return inv;
+      });
+      saveInvoices(updated, updatedDoc);
+      if (updatedDoc) setActiveInvoice(updatedDoc);
     }
   }, [selection, aligns, takeSnapshot, activeInvoice]);
 
@@ -546,11 +573,12 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
 
   useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'F4' && (sub === InvoiceSubCategory.CREATE || activeInvoice)) { e.preventDefault(); handleMerge(); }
-      if (e.key === 'Delete' && (sub === InvoiceSubCategory.CREATE || activeInvoice) && selection) { e.preventDefault(); handleClearSelectionText(); }
-
       const activeTag = document.activeElement?.tagName;
       const isInputFocused = activeTag === 'INPUT' || activeTag === 'TEXTAREA';
+      const isMultiCell = !!selection && (selection.sR !== selection.eR || selection.sC !== selection.eC);
+
+      if (e.key === 'F4' && (sub === InvoiceSubCategory.CREATE || activeInvoice)) { e.preventDefault(); handleMerge(); }
+      if (e.key === 'Delete' && (sub === InvoiceSubCategory.CREATE || activeInvoice) && selection && (!isInputFocused || isMultiCell)) { e.preventDefault(); handleClearSelectionText(); }
 
       if (!isInputFocused && selection) {
         if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
@@ -591,7 +619,14 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
   };
 
   const handleCellMouseDown = (r: number, c: number) => { setSelection({ sR: r, sC: c, eR: r, eC: c }); setIsDragging(true); };
-  const handleCellMouseEnter = (r: number, c: number) => { if (isDragging && selection) setSelection({ ...selection, eR: r, eC: c }); };
+  const handleCellMouseEnter = (r: number, c: number) => {
+    if (isDragging && selection) {
+      if (r !== selection.sR || c !== selection.sC) {
+        window.getSelection()?.removeAllRanges();
+      }
+      setSelection({ ...selection, eR: r, eC: c });
+    }
+  };
   const handleMouseUp = () => setIsDragging(false);
 
   useEffect(() => {
@@ -820,6 +855,7 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
     const currentAligns = isReadOnly ? (data?.aligns || {}) : aligns;
     const currentBorders = isReadOnly ? (data?.borders || {}) : borders;
     const stamps = data?.stamps;
+    const canUseCellTools = !isReadOnly || !!isTempDoc || !stamps?.final;
 
     return (
       <div className={`bg-white border-[1px] border-slate-300 shadow-2xl mx-auto p-4 md:p-12 min-h-[297mm] w-full max-w-[1400px] text-slate-800 font-gulim relative document-print-content text-left overflow-x-auto`}>
@@ -909,10 +945,10 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
                           key={cell.c} 
                           rowSpan={merge?.rS || 1} 
                           colSpan={merge?.cS || 1}
-                          onMouseDown={() => !isReadOnly && handleCellMouseDown(idx, cell.c)}
-                          onMouseEnter={() => !isReadOnly && handleCellMouseEnter(idx, cell.c)}
+                          onMouseDown={() => canUseCellTools && handleCellMouseDown(idx, cell.c)}
+                          onMouseEnter={() => canUseCellTools && handleCellMouseEnter(idx, cell.c)}
                           style={{ ...borderStyles }}
-                          className={`border border-slate-900 p-0 relative transition-all ${isSelected && !isReadOnly ? 'bg-blue-100 ring-1 ring-blue-400 z-10' : ''}`}
+                          className={`border border-slate-900 p-0 relative transition-all ${isSelected && canUseCellTools ? 'bg-blue-100 ring-1 ring-blue-400 z-10' : ''}`}
                         >
                           {cell.f === 'model' && <AutoExpandingTextarea value={row.model} dataRow={idx} dataCol={0} disabled={finalDisabled} onFocus={() => { takeSnapshot(); setSelection({ sR: idx, sC: 0, eR: idx, eC: 0 }); }} onChange={(e: any) => updateRowField(row.id, 'model', e.target.value)} onKeyDown={(e: any) => handleRowKeyDown(e, idx, 0)} onPaste={(e: any) => handlePaste(e, idx, 0)} style={{ textAlign }} className={row.isDeleted ? 'text-red-600 line-through' : ''}/>}
                           {cell.f === 'drawingNo' && <AutoExpandingTextarea value={row.drawingNo} dataRow={idx} dataCol={1} disabled={finalDisabled} onFocus={() => { takeSnapshot(); setSelection({ sR: idx, sC: 1, eR: idx, eC: 1 }); }} onChange={(e: any) => updateRowField(row.id, 'drawingNo', e.target.value)} onKeyDown={(e: any) => handleRowKeyDown(e, idx, 1)} onPaste={(e: any) => handlePaste(e, idx, 1)} style={{ textAlign: 'center' }} className={`text-center ${row.isDeleted ? 'text-red-600 line-through' : ''}`}/>}

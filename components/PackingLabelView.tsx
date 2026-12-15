@@ -50,6 +50,12 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [availableInvoices, setAvailableInvoices] = useState<NationalInvoiceItem[]>([]);
 
+  // Bulk edit states for selected cartons
+  const [bulkModel, setBulkModel] = useState('');
+  const [bulkMadeIn, setBulkMadeIn] = useState('');
+  const [bulkUnit, setBulkUnit] = useState('');
+  const [bulkPrintCount, setBulkPrintCount] = useState('1');
+
   // Load packing labels from storage (optimized deduplication)
   const loadDocs = () => {
     try {
@@ -160,10 +166,21 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
     const rows = invoice.packingRows || invoice.rows || [];
     const boxesMap: { [cartonNo: string]: PackingLabelBox } = {};
 
-    // 1. Detect Shipper for MADE IN: If Shipper contains AJIN TRAIN VINA / VINA / VIETNAM -> MADE : VIETNAM
+    // 1. Detect Consignee (수신처) first, then Shipper fallback for MADE IN:
+    // - 수신이 AJINPRECISION (or AJIN PRECISION) -> MADE VIETNAM
+    // - 수신이 AJIN TRAIN VINA -> MADE KOREA
+    const consigneeCompact = `${invoice.consigneeName || ''} ${invoice.plConsigneeAddress || ''} ${invoice.consigneeAddress || ''}`
+      .toUpperCase()
+      .replace(/\s+/g, '');
     const shipperStr = `${invoice.shipperName || ''} ${invoice.plShipperAddress || ''} ${invoice.shipperAddress || ''}`.toUpperCase();
     const isVinaShipper = shipperStr.includes('AJIN TRAIN VINA') || shipperStr.includes('VINA') || shipperStr.includes('VIETNAM');
-    const defaultMadeIn = isVinaShipper ? 'VIETNAM' : 'KOREA';
+
+    let defaultMadeIn = isVinaShipper ? 'VIETNAM' : 'KOREA';
+    if (consigneeCompact.includes('AJINPRECISION')) {
+      defaultMadeIn = 'VIETNAM';
+    } else if (consigneeCompact.includes('AJINTRAINVINA')) {
+      defaultMadeIn = 'KOREA';
+    }
 
     // 2. Determine default model name from invoice
     let defaultModel = (invoice.invoiceType === 'NON-COMMERCIAL') 
@@ -443,6 +460,41 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
       ...prev,
       boxes: prev.boxes.map((b, i) => i === boxIdx ? { ...b, printCount: count } : b)
     } : null);
+  };
+
+  // Bulk edit handlers for checked carton boxes
+  const applyBulkUpdate = (updates: {
+    model?: string;
+    madeIn?: string;
+    layoutType?: '4-UP' | '2-UP';
+    printCount?: number;
+    unit?: string;
+  }) => {
+    if (!activeDoc) return;
+    if (selectedBoxIds.size === 0) {
+      alert('일괄 수정할 카톤을 먼저 선택해주세요.');
+      return;
+    }
+    setActiveDoc(prev => {
+      if (!prev) return null;
+      return {
+        ...prev,
+        boxes: prev.boxes.map(box => {
+          if (!selectedBoxIds.has(box.id)) return box;
+          const nextItems = updates.unit !== undefined
+            ? box.items.map(it => ({ ...it, unit: updates.unit! }))
+            : box.items;
+          return {
+            ...box,
+            ...(updates.model !== undefined ? { model: updates.model } : {}),
+            ...(updates.madeIn !== undefined ? { madeIn: updates.madeIn } : {}),
+            ...(updates.layoutType !== undefined ? { layoutType: updates.layoutType } : {}),
+            ...(updates.printCount !== undefined ? { printCount: Math.max(1, Math.min(99, updates.printCount)) } : {}),
+            items: nextItems
+          };
+        })
+      };
+    });
   };
 
   // Print Formtec Labels with landscape orientation, outer border removed, and multi-copy expansion
@@ -1077,6 +1129,140 @@ export const PackingLabelView: React.FC<PackingLabelViewProps> = ({
                 className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-black transition-all flex items-center gap-1 shadow-xs"
               >
                 + 카톤 추가
+              </button>
+            </div>
+          </div>
+
+          {/* Bulk Edit Bar for Selected Cartons (개별 수정은 아래 각 카드에서 가능) */}
+          <div className="bg-white border border-slate-200 px-4 py-3 rounded-2xl flex flex-wrap items-center gap-3 shadow-2xs">
+            <div className="flex items-center gap-2 pr-2 border-r border-slate-200">
+              <span className="text-xs font-black text-slate-800 whitespace-nowrap">일괄 수정</span>
+              <span className="text-[11px] font-bold text-amber-700 tabular-nums whitespace-nowrap">
+                선택 {selectedBoxIds.size}개
+              </span>
+            </div>
+
+            {/* MODEL 일괄 */}
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] font-bold text-slate-500 whitespace-nowrap">MODEL</span>
+              <input
+                type="text"
+                value={bulkModel}
+                onChange={(e) => setBulkModel(e.target.value)}
+                placeholder="일괄 모델명"
+                className="w-36 px-2.5 py-1 text-xs font-bold border border-slate-200 rounded-lg bg-slate-50 focus:bg-white outline-none focus:ring-2 focus:ring-amber-500 uppercase"
+              />
+              <button
+                onClick={() => {
+                  if (!bulkModel.trim()) return;
+                  applyBulkUpdate({ model: bulkModel.trim().toUpperCase() });
+                }}
+                disabled={selectedBoxIds.size === 0 || !bulkModel.trim()}
+                className="px-2.5 py-1 text-[11px] font-black rounded-lg bg-slate-900 text-white hover:bg-slate-700 disabled:opacity-30 transition-colors whitespace-nowrap"
+              >
+                적용
+              </button>
+            </div>
+
+            {/* MADE 일괄 */}
+            <div className="flex items-center gap-1.5 border-l border-slate-200 pl-3">
+              <span className="text-[11px] font-bold text-slate-500 whitespace-nowrap">MADE</span>
+              <button
+                onClick={() => applyBulkUpdate({ madeIn: 'KOREA' })}
+                disabled={selectedBoxIds.size === 0}
+                className="px-2.5 py-1 text-[11px] font-black rounded-lg bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 disabled:opacity-30 transition-colors whitespace-nowrap"
+              >
+                KOREA
+              </button>
+              <button
+                onClick={() => applyBulkUpdate({ madeIn: 'VIETNAM' })}
+                disabled={selectedBoxIds.size === 0}
+                className="px-2.5 py-1 text-[11px] font-black rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 disabled:opacity-30 transition-colors whitespace-nowrap"
+              >
+                VIETNAM
+              </button>
+              <input
+                type="text"
+                value={bulkMadeIn}
+                onChange={(e) => setBulkMadeIn(e.target.value)}
+                placeholder="직접입력"
+                className="w-20 px-2 py-1 text-xs font-bold border border-slate-200 rounded-lg bg-slate-50 focus:bg-white outline-none focus:ring-2 focus:ring-amber-500 uppercase"
+              />
+              <button
+                onClick={() => {
+                  if (!bulkMadeIn.trim()) return;
+                  applyBulkUpdate({ madeIn: bulkMadeIn.trim().toUpperCase() });
+                }}
+                disabled={selectedBoxIds.size === 0 || !bulkMadeIn.trim()}
+                className="px-2 py-1 text-[11px] font-black rounded-lg bg-slate-900 text-white hover:bg-slate-700 disabled:opacity-30 transition-colors whitespace-nowrap"
+              >
+                적용
+              </button>
+            </div>
+
+            {/* 규격 일괄 */}
+            <div className="flex items-center gap-1 border-l border-slate-200 pl-3">
+              <span className="text-[11px] font-bold text-slate-500 whitespace-nowrap mr-0.5">규격</span>
+              <button
+                onClick={() => applyBulkUpdate({ layoutType: '4-UP' })}
+                disabled={selectedBoxIds.size === 0}
+                className="px-2.5 py-1 text-[11px] font-black rounded-lg bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 disabled:opacity-30 transition-colors whitespace-nowrap"
+              >
+                4칸
+              </button>
+              <button
+                onClick={() => applyBulkUpdate({ layoutType: '2-UP' })}
+                disabled={selectedBoxIds.size === 0}
+                className="px-2.5 py-1 text-[11px] font-black rounded-lg bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 disabled:opacity-30 transition-colors whitespace-nowrap"
+              >
+                2칸
+              </button>
+            </div>
+
+            {/* 단위(UNIT) 일괄 */}
+            <div className="flex items-center gap-1 border-l border-slate-200 pl-3">
+              <span className="text-[11px] font-bold text-slate-500 whitespace-nowrap">단위</span>
+              <input
+                type="text"
+                value={bulkUnit}
+                onChange={(e) => setBulkUnit(e.target.value)}
+                placeholder="PCS"
+                className="w-14 px-2 py-1 text-xs font-bold text-center border border-slate-200 rounded-lg bg-slate-50 focus:bg-white outline-none focus:ring-2 focus:ring-amber-500 uppercase"
+              />
+              <button
+                onClick={() => {
+                  if (!bulkUnit.trim()) return;
+                  applyBulkUpdate({ unit: bulkUnit.trim().toUpperCase() });
+                }}
+                disabled={selectedBoxIds.size === 0 || !bulkUnit.trim()}
+                className="px-2 py-1 text-[11px] font-black rounded-lg bg-slate-900 text-white hover:bg-slate-700 disabled:opacity-30 transition-colors whitespace-nowrap"
+              >
+                적용
+              </button>
+            </div>
+
+            {/* 매수 직접 일괄 */}
+            <div className="flex items-center gap-1 border-l border-slate-200 pl-3">
+              <span className="text-[11px] font-bold text-slate-500 whitespace-nowrap">매수</span>
+              <input
+                type="number"
+                min={1}
+                max={99}
+                value={bulkPrintCount}
+                onChange={(e) => setBulkPrintCount(e.target.value)}
+                className="w-12 px-1.5 py-1 text-xs font-black text-center border border-slate-200 rounded-lg bg-slate-50 focus:bg-white outline-none focus:ring-2 focus:ring-amber-500 tabular-nums"
+              />
+              <button
+                onClick={() => {
+                  const cnt = parseInt(bulkPrintCount, 10);
+                  if (!isNaN(cnt) && cnt >= 1) {
+                    applyBulkUpdate({ printCount: cnt });
+                  }
+                }}
+                disabled={selectedBoxIds.size === 0}
+                className="px-2 py-1 text-[11px] font-black rounded-lg bg-slate-900 text-white hover:bg-slate-700 disabled:opacity-30 transition-colors whitespace-nowrap"
+              >
+                적용
               </button>
             </div>
           </div>

@@ -60,12 +60,13 @@ export const getInitialsColor = (initials?: string) => {
 
 interface ShippingReportViewProps {
   sub: ShippingReportSubCategory;
+  editId?: string;
   currentUser: UserAccount;
   setView: (v: ViewState) => void;
   dataVersion: number;
 }
 
-const ShippingReportView: React.FC<ShippingReportViewProps> = ({ sub, currentUser, setView, dataVersion }) => {
+const ShippingReportView: React.FC<ShippingReportViewProps> = ({ sub, editId, currentUser, setView, dataVersion }) => {
   const [items, setItems] = useState<ShippingReportItem[]>([]);
   const [activeItem, setActiveItem] = useState<ShippingReportItem | null>(null);
   const [originalSnapshot, setOriginalSnapshot] = useState<ShippingReportItem | null>(null);
@@ -93,11 +94,22 @@ const ShippingReportView: React.FC<ShippingReportViewProps> = ({ sub, currentUse
       if (saved) {
         const allItems: ShippingReportItem[] = JSON.parse(saved) || [];
         setItems(allItems.filter(i => normalizeSub(i.status || '') === normalizeSub(sub)));
+        if (editId) {
+          const target = allItems.find(i => i.id === editId);
+          if (target && activeItem?.id !== editId) {
+            const sanitizedItem: ShippingReportItem = JSON.parse(JSON.stringify(target));
+            if (!sanitizedItem.rows) sanitizedItem.rows = [];
+            setFormData(sanitizedItem);
+            setActiveItem(target);
+            setOriginalSnapshot(JSON.parse(JSON.stringify(sanitizedItem)));
+            setHistory([]);
+          }
+        }
       }
     } catch (e) {
       console.error('Error loading shipping reports', e);
     }
-  }, [sub, dataVersion]);
+  }, [sub, editId, dataVersion]);
 
   const handleCreateNew = () => {
     const newItem: ShippingReportItem = {
@@ -409,7 +421,9 @@ const ShippingReportView: React.FC<ShippingReportViewProps> = ({ sub, currentUse
       ...formData,
       rows: processedRows,
       status: status,
-      createdAt: formData.createdAt || new Date().toISOString()
+      createdAt: formData.createdAt || new Date().toISOString(),
+      lastModifiedBy: currentUser.initials,
+      lastModifiedAt: new Date().toISOString()
     };
 
     try {

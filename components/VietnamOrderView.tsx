@@ -666,7 +666,14 @@ const VietnamOrderView: React.FC<VietnamOrderViewProps> = ({ sub, currentUser, s
   };
 
   const handleCellMouseDown = (r: number, c: number) => { setSelection({ sR: r, sC: c, eR: r, eC: c }); setIsDragging(true); };
-  const handleCellMouseEnter = (r: number, c: number) => { if (isDragging && selection) setSelection({ ...selection, eR: r, eC: c }); };
+  const handleCellMouseEnter = (r: number, c: number) => {
+    if (isDragging && selection) {
+      if (r !== selection.sR || c !== selection.sC) {
+        window.getSelection()?.removeAllRanges();
+      }
+      setSelection({ ...selection, eR: r, eC: c });
+    }
+  };
   const handleMouseUp = () => setIsDragging(false);
   useEffect(() => { window.addEventListener('mouseup', handleMouseUp); return () => window.removeEventListener('mouseup', handleMouseUp); }, []);
 
