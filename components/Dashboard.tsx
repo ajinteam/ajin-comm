@@ -112,9 +112,11 @@ const Dashboard: React.FC<DashboardProps> = ({ user, setView, dataVersion }) => 
       if (o.status !== PurchaseOrderSubCategory.PENDING) return false;
       if (isMasterUser) return true;
       const stamps = o.stamps || {};
-      if (userInit === '형춘') return !stamps.design;
-      if (userInit === '무연') return stamps.design && !stamps.director;
-      if (userInit === 'DAVID') return stamps.director && !stamps.ceo;
+      const designDone = !!stamps.design || !!o.skipDesign;
+      const directorDone = !!stamps.director || !!o.skipDirector;
+      if (userInit === '형춘') return !o.skipDesign && !stamps.design;
+      if (userInit === '무연') return !o.skipDirector && designDone && !stamps.director;
+      if (userInit === 'DAVID') return !o.skipCeo && designDone && directorDone && !stamps.ceo;
       return false;
     }).length;
 

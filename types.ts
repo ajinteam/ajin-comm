@@ -246,6 +246,9 @@ export interface PurchaseOrderItem {
     ceo?: StampInfo;      
     final?: StampInfo;    
   };
+  skipDesign?: boolean;
+  skipDirector?: boolean;
+  skipCeo?: boolean;
   archiveMemo?: string;
   archiveMemoAuthorId?: string;
   archiveMemoAuthorName?: string;

@@ -406,6 +406,9 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
   const [activeBorderStyle, setActiveBorderStyle] = useState<string>('solid');
   
   const [po1HeaderRows, setPo1HeaderRows] = useState<string[]>([]);
+  const [formSkipDesign, setFormSkipDesign] = useState(false);
+  const [formSkipDirector, setFormSkipDirector] = useState(false);
+  const [formSkipCeo, setFormSkipCeo] = useState(false);
   
   const [undoStack, setUndoStack] = useState<string[]>([]);
 
@@ -583,16 +586,19 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
       setPo2Notes(defaultNotes);
       setPo2Rows(Array(10).fill(null).map(createEmptyRow));
       setPo1HeaderRows([]); setPo1Merges({}); setPo1Aligns({}); setPo1Weights({}); setPo1Borders({}); setUndoStack([]); setEditingItemId(null); setHideInjectionColumn(false); setOriginalRejectedItem(null);
+      setFormSkipDesign(false); setFormSkipDirector(false); setFormSkipCeo(false);
     } else if (sub === PurchaseOrderSubCategory.PO3) {
       setPo2SenderPerson('이재성 010-6342-5656');
       setPo2Notes([{ label: '납품장소', content: '(주) 아진정공' }, { label: '별 첨', content: '도면 첨부' }, { label: '기타사항(유의)', content: '여유수량 3%, 도면치수 준수' }]);
       setPo2Rows(Array(10).fill(null).map(createEmptyRow));
       setPo1HeaderRows([]); setPo1Merges({}); setPo1Aligns({}); setPo1Weights({}); setPo1Borders({}); setUndoStack([]); setEditingItemId(null); setHideInjectionColumn(false); setOriginalRejectedItem(null);
+      setFormSkipDesign(false); setFormSkipDirector(false); setFormSkipCeo(false);
     } else if (sub === PurchaseOrderSubCategory.PO1) {
       setPo2SenderPerson('김미숙 010-9252-1565');
       setPo2Notes([{ label: '주의', content: '제품의 미성형, 수축, 웰드, 바리, 재질 및 치수에 유의' }, { label: '여유', content: '기본 Loss 2%' }, { label: '기타', content: '양산 완료 후 최종 부품을 10ST씩 의뢰합니다.' }]);
       setPo2Rows(Array(12).fill(null).map(createEmptyRow));
       setPo1HeaderRows(['', '']); setPo1Merges({}); setPo1Aligns({}); setPo1Weights({}); setPo1Borders({}); setUndoStack([]); setEditingItemId(null); setHideInjectionColumn(false); setOriginalRejectedItem(null);
+      setFormSkipDesign(false); setFormSkipDirector(false); setFormSkipCeo(false);
     }
   }, [sub]);
 
@@ -878,6 +884,11 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
     
     let targetStatus: any;
     const currentType = editingItemId ? items.find(i => i.id === editingItemId)?.type : sub;
+    const isPO1Current = currentType === PurchaseOrderSubCategory.PO1 || currentType === PurchaseOrderSubCategory.PO1_TEMP || currentType === '사출발주서';
+    const applySkipDesign = !isPO1Current && formSkipDesign;
+    const applySkipDirector = !isPO1Current && formSkipDirector;
+    const applySkipCeo = !isPO1Current && formSkipCeo;
+    const allSkipped = applySkipDesign && applySkipDirector && applySkipCeo;
 
     // 수정: currentType이 _TEMP일 수도 있으므로 포함하여 체크합니다.
     if (isTemp) {
@@ -885,13 +896,15 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
       else if (currentType === PurchaseOrderSubCategory.PO3 || currentType === PurchaseOrderSubCategory.PO3_TEMP) targetStatus = PurchaseOrderSubCategory.PO3_TEMP;
       else targetStatus = PurchaseOrderSubCategory.PO2_TEMP;
     } else {
-      targetStatus = PurchaseOrderSubCategory.PENDING;
+      targetStatus = allSkipped ? PurchaseOrderSubCategory.APPROVED : PurchaseOrderSubCategory.PENDING;
     }
 
     // 새 아이템의 type을 기본 타입(PO1, PO2, PO3)으로 고정하기 위한 매핑
     const baseType = ((currentType || '').includes('사출')) ? PurchaseOrderSubCategory.PO1 
                   : ((currentType || '').includes('메탈')) ? PurchaseOrderSubCategory.PO3 
                   : PurchaseOrderSubCategory.PO2;
+
+    const firstApprover = !applySkipDesign ? '형춘' : !applySkipDirector ? '무연' : !applySkipCeo ? 'DAVID' : null;
 
     if (editingItemId) {
       let updatedDoc: PurchaseOrderItem | undefined;
@@ -905,6 +918,7 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
               return r;
             }),
             notes: po2Notes, headerRows: po1HeaderRows.filter(r => r.trim() !== ''), merges: po1Merges, aligns: po1Aligns, weights: po1Weights, borders: po1Borders, isResubmitted: targetStatus === PurchaseOrderSubCategory.PENDING && item.status === PurchaseOrderSubCategory.REJECTED, hideInjectionColumn: hideInjectionColumn,
+            skipDesign: applySkipDesign, skipDirector: applySkipDirector, skipCeo: applySkipCeo,
             stamps: { writer: { userId: currentUser.initials, timestamp: new Date().toISOString() } },
             rejectReason: undefined, rejectLog: undefined
           };
@@ -914,30 +928,48 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
       });
       saveItems(updated, updatedDoc);
       
-      // JANDI 알림: 수정 제출 시 한국 결재자인 '형춘'(설계)에게 요청
+      // JANDI 알림: 수정 제출 시 PASS를 건너뛰고 첫 번째 실제 결재자에게 요청 (모두 PASS면 완료 알림)
       if (!isTemp) {
-        sendJandiNotification('KR_PO', 'REQUEST', `[${po2Recipient}] ${po2Title}`, '형춘', po2Date);
+        if (allSkipped) {
+          sendJandiNotification('KR_PO', 'COMPLETE', `[${po2Recipient}] ${po2Title}`, currentUser.initials, po2Date);
+        } else if (firstApprover) {
+          sendJandiNotification('KR_PO', 'REQUEST', `[${po2Recipient}] ${po2Title}`, firstApprover, po2Date);
+        }
       }
       
-      alert(isTemp ? (isEn ? 'Saved as draft.' : '임시 저장되었습니다.') : (isEn ? 'Updated and sent for design approval.' : '수정이 완료되어 설계 결재요청 되었습니다.')); 
+      alert(isTemp
+        ? (isEn ? 'Saved as draft.' : '임시 저장되었습니다.')
+        : allSkipped
+          ? (isEn ? 'Completed and moved to PO Approved.' : '작성이 완료되어 PO 결재완료 목록으로 이동되었습니다.')
+          : (isEn ? 'Updated and sent for approval.' : `수정이 완료되어 ${firstApprover === '형춘' ? '설계 ' : firstApprover === '무연' ? '이사 ' : firstApprover === 'DAVID' ? '대표 ' : ''}결재요청 되었습니다.`)); 
       setEditingItemId(null); setOriginalRejectedItem(null);
     } else {
       const newItem: PurchaseOrderItem = {
         id: `${baseType}-${Date.now()}`, code: '', title: po2Title, type: baseType as string, recipient: po2Recipient, telFax: po2TelFax, reference: po2Reference, senderName: po2SenderName, senderPerson: po2SenderPerson, status: targetStatus, authorId: currentUser.initials, date: po2Date, createdAt: new Date().toISOString(),
         rows: po2Rows.filter(r => r.itemName?.trim() || r.model?.trim() || (r as any).dept?.trim() || (r as any).s?.trim()),
-        notes: po2Notes, stamps: { writer: { userId: currentUser.initials, timestamp: new Date().toISOString() } }, headerRows: po1HeaderRows.filter(r => r.trim() !== ''), merges: po1Merges, aligns: po1Aligns, weights: po1Weights, borders: po1Borders, hideInjectionColumn: hideInjectionColumn
+        notes: po2Notes, stamps: { writer: { userId: currentUser.initials, timestamp: new Date().toISOString() } }, headerRows: po1HeaderRows.filter(r => r.trim() !== ''), merges: po1Merges, aligns: po1Aligns, weights: po1Weights, borders: po1Borders, hideInjectionColumn: hideInjectionColumn,
+        skipDesign: applySkipDesign, skipDirector: applySkipDirector, skipCeo: applySkipCeo
       };
       saveItems([newItem, ...items], newItem);
       
-      // JANDI 알림: 신규 작성 완료 시 한국 결재자인 '형춘'(설계)에게 요청
+      // JANDI 알림: 신규 작성 완료 시 PASS를 건너뛰고 첫 번째 실제 결재자에게 요청 (모두 PASS면 완료 알림)
       if (!isTemp) {
-        sendJandiNotification('KR_PO', 'REQUEST', `[${po2Recipient}] ${po2Title}`, '형춘', po2Date);
+        if (allSkipped) {
+          sendJandiNotification('KR_PO', 'COMPLETE', `[${po2Recipient}] ${po2Title}`, currentUser.initials, po2Date);
+        } else if (firstApprover) {
+          sendJandiNotification('KR_PO', 'REQUEST', `[${po2Recipient}] ${po2Title}`, firstApprover, po2Date);
+        }
       }
       
-      alert(isTemp ? (isEn ? 'Saved as draft.' : '임시 저장되었습니다.') : (isEn ? 'Completed and sent for design approval.' : '작성이 완료되어 설계 결재요청 되었습니다.'));
+      alert(isTemp
+        ? (isEn ? 'Saved as draft.' : '임시 저장되었습니다.')
+        : allSkipped
+          ? (isEn ? 'Completed and moved to PO Approved.' : '작성이 완료되어 PO 결재완료 목록으로 이동되었습니다.')
+          : (isEn ? 'Completed and sent for approval.' : `작성이 완료되어 ${firstApprover === '형춘' ? '설계 ' : firstApprover === '무연' ? '이사 ' : firstApprover === 'DAVID' ? '대표 ' : ''}결재요청 되었습니다.`));
     }
     setView({ type: currentViewType, sub: targetStatus });
     setPo2Title(''); setPo2Recipient(''); setPo2TelFax(''); setPo2Reference(''); setPo2Rows([]); setPo1HeaderRows([]); setPo1Merges({}); setPo1Aligns({}); setPo1Weights({}); setPo1Borders({}); setUndoStack([]); setHideInjectionColumn(false);
+    setFormSkipDesign(false); setFormSkipDirector(false); setFormSkipCeo(false);
   };
 
   const handleAddNoteRow = () => { takeSnapshot(); setPo2Notes([...po2Notes, { label: '', content: '' }]); };
@@ -1232,6 +1264,13 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
    * 3. 단계별 승인 처리 (한국 잔디 알림 - 수신처 포함)
    */
   const handleApprove = (id: string, stampType: keyof PurchaseOrderItem['stamps']) => {
+    const targetOrder = items.find(i => i.id === id);
+    if (targetOrder) {
+      if (stampType === 'design' && targetOrder.skipDesign) return;
+      if (stampType === 'director' && targetOrder.skipDirector) return;
+      if (stampType === 'ceo' && targetOrder.skipCeo) return;
+    }
+
     const userInit = currentUser.initials.toLowerCase().trim();
     const isMaster = currentUser.loginId === 'AJ5200';
     if (stampType === 'design' && !isMaster && userInit !== '형춘') { alert(isEn ? 'Design approval permission required. (형춘 only)' : '설계 결재 권한이 없습니다. (형춘 전용)'); return; }
@@ -1247,26 +1286,33 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
       if (item.id === id) {
         const newStamps = { ...item.stamps, [stampType]: { userId: currentUser.initials, timestamp: new Date().toISOString() } };
         
-        // Completion logic based on dynamic path
+        // Completion logic based on dynamic path + PASS flags
         const slots = getApprovalSlots(item.type, item.recipient || '');
-        const isComplete = slots.every(slot => !!newStamps[slot as keyof PurchaseOrderItem['stamps']]);
+        const isSlotDone = (slot: string) =>
+          !!newStamps[slot as keyof PurchaseOrderItem['stamps']] ||
+          (slot === 'design' && !!item.skipDesign) ||
+          (slot === 'director' && !!item.skipDirector) ||
+          (slot === 'ceo' && !!item.skipCeo);
+        const isComplete = slots.every(isSlotDone);
         const nextStatus = isComplete 
           ? PurchaseOrderSubCategory.APPROVED 
           : item.status;
 
-        // JANDI 알림 시나리오 - [수신처] 제목 형식
+        // JANDI 알림 시나리오 - [수신처] 제목 형식 (PASS 단계 건너뛰고 다음 실제 결재자 호출)
         const notifyTitle = `[${item.recipient || '-'}] ${item.title}`;
         if (isComplete) {
-            // 최종 승인 완료 (대표 승인 또는 대표가 없는 건의 이사 승인)
+            // 최종 승인 완료
             sendJandiNotification('KR_PO', 'COMPLETE', notifyTitle, item.authorId, item.date);
         } else {
-            // 단계별 다음 결재자 호출
+            // 단계별 다음 결재자 호출 (PASS 및 이미 승인된 단계 제외)
             if (stampType === 'design') {
-                // 설계 승인 후 이사(무연)에게 요청
-                sendJandiNotification('KR_PO', 'REQUEST', notifyTitle, '무연', item.date);
+                if ((slots || []).includes('director') && !isSlotDone('director')) {
+                    sendJandiNotification('KR_PO', 'REQUEST', notifyTitle, '무연', item.date);
+                } else if ((slots || []).includes('ceo') && !isSlotDone('ceo')) {
+                    sendJandiNotification('KR_PO', 'REQUEST', notifyTitle, 'DAVID', item.date);
+                }
             } else if (stampType === 'director') {
-                // 이사 승인 후 슬롯에 대표가 있다면 대표(DAVID)에게 요청
-                if ((slots || []).includes('ceo')) {
+                if ((slots || []).includes('ceo') && !isSlotDone('ceo')) {
                     sendJandiNotification('KR_PO', 'REQUEST', notifyTitle, 'DAVID', item.date);
                 }
             }
@@ -1449,11 +1495,16 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
   };
 
   const handleEditItem = (item: PurchaseOrderItem) => {
+    const isPO1Item = item.type === PurchaseOrderSubCategory.PO1 || item.type === PurchaseOrderSubCategory.PO1_TEMP || item.type === '사출발주서';
     setEditingItemId(item.id); 
     setOriginalRejectedItem(item); 
     setPo2Title(item.title); setPo2Recipient(item.recipient || ''); setPo2TelFax(item.telFax || ''); setPo2Reference(item.reference || ''); setPo2SenderName(item.senderName || '㈜ 아진정공'); setPo2SenderPerson(item.senderPerson || ''); setPo2Date(item.date);
     setPo2Rows(item.rows.length >= 10 ? item.rows : [...item.rows, ...Array(10 - item.rows.length).fill(null).map(createEmptyRow)]);
-    setPo2Notes(item.notes || []); setPo1HeaderRows(item.headerRows || []); setPo1Merges(item.merges || {}); setPo1Aligns(item.aligns || {}); setPo1Weights(item.weights || {}); setPo1Borders(item.borders || {}); setHideInjectionColumn(item.hideInjectionColumn || false); setActiveItem(null);
+    setPo2Notes(item.notes || []); setPo1HeaderRows(item.headerRows || []); setPo1Merges(item.merges || {}); setPo1Aligns(item.aligns || {}); setPo1Weights(item.weights || {}); setPo1Borders(item.borders || {}); setHideInjectionColumn(item.hideInjectionColumn || false);
+    setFormSkipDesign(!isPO1Item && !!item.skipDesign);
+    setFormSkipDirector(!isPO1Item && !!item.skipDirector);
+    setFormSkipCeo(!isPO1Item && !!item.skipCeo);
+    setActiveItem(null);
   };
 
   const archivedItems = useMemo(() => {
@@ -1727,7 +1778,7 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
              {isEn ? '← Close' : '← 닫기'}
             </button>
             <button onClick={handleUndo} disabled={undoStack.length === 0} className={`flex items-center gap-2 px-5 py-2.5 rounded-2xl font-black text-sm shadow-xl transition-all active:scale-95 ${undoStack.length > 0 ? 'bg-slate-700 text-white hover:bg-slate-900' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}`}><svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" /></svg>{isEn ? `Undo (${undoStack.length})` : `되돌리기 (${undoStack.length})`}</button>
-            {editingItemId && <span className="bg-red-50 text-red-600 px-3 py-1 rounded-full text-xs font-black animate-pulse border border-red-200">{isEn ? 'Editing Rejected Order' : '반송 건 수정 중'}</span>}
+            {editingItemId && isEditingRejected && <span className="bg-red-50 text-red-600 px-3 py-1 rounded-full text-xs font-black animate-pulse border border-red-200">{isEn ? 'Editing Rejected Order' : '반송 건 수정 중'}</span>}
           </div>
           <button onClick={() => setIsVendorManagerOpen(!isVendorManagerOpen)} className="flex items-center gap-2 px-6 py-2.5 bg-slate-900 text-white rounded-2xl font-black text-sm shadow-xl hover:bg-slate-700 transition-all active:scale-95"><svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" /></svg>{isEn ? 'Manage Recipients' : '수신처 관리'}</button>
         </div>
@@ -1803,7 +1854,43 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
                       {visibleSlots.map(slot => (<td key={slot} className="border border-black py-1 px-4 bg-slate-50 font-bold min-w-[60px]">{getStampLabel(slot)}</td>))}
                     </tr>
                     <tr className="h-16">
-                      {visibleSlots.map(slot => (<td key={slot} className="border border-black p-1 align-middle">{slot === 'writer' ? <div className="flex flex-col items-center"><span className="font-bold text-blue-700 text-xs">{currentUser.initials}</span><span className="text-[8px] text-slate-400 mt-1">{new Date().toLocaleDateString()}</span></div> : null}</td>))}
+                      {visibleSlots.map(slot => {
+                        const isPassTarget = !isPO1Now && (slot === 'design' || slot === 'director' || slot === 'ceo');
+                        const isPassActive =
+                          (slot === 'design' && formSkipDesign) ||
+                          (slot === 'director' && formSkipDirector) ||
+                          (slot === 'ceo' && formSkipCeo);
+                        const togglePass = () => {
+                          if (slot === 'design') setFormSkipDesign(prev => !prev);
+                          else if (slot === 'director') setFormSkipDirector(prev => !prev);
+                          else if (slot === 'ceo') setFormSkipCeo(prev => !prev);
+                        };
+                        const passTitle = isEn
+                          ? `Click to toggle ${slot === 'design' ? 'Design' : slot === 'director' ? 'Director' : 'CEO'} Approval PASS`
+                          : `클릭하여 ${slot === 'design' ? '설계' : slot === 'director' ? '이사' : '대표'} 결재 PASS 활성/비활성 전환`;
+
+                        return (
+                          <td
+                            key={slot}
+                            className={`border border-black p-1 align-middle transition-colors ${isPassTarget ? 'cursor-pointer hover:bg-slate-50 select-none' : ''}`}
+                            title={isPassTarget ? passTitle : undefined}
+                            onClick={isPassTarget ? togglePass : undefined}
+                          >
+                            {slot === 'writer' ? (
+                              <div className="flex flex-col items-center">
+                                <span className="font-bold text-blue-700 text-xs">{currentUser.initials}</span>
+                                <span className="text-[8px] text-slate-400 mt-1">{new Date().toLocaleDateString()}</span>
+                              </div>
+                            ) : isPassTarget ? (
+                              isPassActive ? (
+                                <span className="font-black text-slate-900 text-sm tracking-widest">PASS</span>
+                              ) : (
+                                <span className="font-bold text-slate-300 text-xs tracking-widest no-print">PASS</span>
+                              )
+                            ) : null}
+                          </td>
+                        );
+                      })}
                     </tr>
                   </tbody>
                 </table>
@@ -2191,7 +2278,32 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
                             {visibleSlots.map(slot => (<td key={slot} className="border border-black py-1 px-4 bg-slate-50 font-bold min-w-[60px]">{getStampLabel(slot)}</td>))}
                           </tr>
                           <tr className="h-16">
-                            {visibleSlots.map(slot => (<td key={slot} className={`border border-black p-1 align-middle ${activeItem.status === PurchaseOrderSubCategory.PENDING && slot !== 'writer' && !stamps[slot as keyof PurchaseOrderItem['stamps']] ? 'cursor-pointer hover:bg-amber-50' : ''}`} onClick={() => slot !== 'writer' && !stamps[slot as keyof PurchaseOrderItem['stamps']] && activeItem.status === PurchaseOrderSubCategory.PENDING && handleApprove(activeItem.id, slot as any)}>{stamps[slot as keyof PurchaseOrderItem['stamps']] ? <div className="flex flex-col items-center"><span className={`font-bold text-xs ${slot==='writer'?'text-blue-700':'text-green-700'}`}>{stamps[slot as keyof PurchaseOrderItem['stamps']]?.userId}</span><span className="text-[7px] text-slate-400 mt-0.5">{formatCompletionDate(stamps[slot as keyof PurchaseOrderItem['stamps']]?.timestamp || '', activeItem.recipient?.includes('베트남') || activeItem.recipient?.includes('VIETNAM'))}</span></div> : (activeItem.status === PurchaseOrderSubCategory.PENDING ? <span className="text-[9px] text-slate-300 no-print">승인</span> : null)}</td>))}
+                            {visibleSlots.map(slot => {
+                              const isSkipped =
+                                (slot === 'design' && !!activeItem.skipDesign) ||
+                                (slot === 'director' && !!activeItem.skipDirector) ||
+                                (slot === 'ceo' && !!activeItem.skipCeo);
+                              const canApprove = activeItem.status === PurchaseOrderSubCategory.PENDING && slot !== 'writer' && !isSkipped && !stamps[slot as keyof PurchaseOrderItem['stamps']];
+
+                              return (
+                                <td
+                                  key={slot}
+                                  className={`border border-black p-1 align-middle ${canApprove ? 'cursor-pointer hover:bg-amber-50' : ''}`}
+                                  onClick={() => canApprove && handleApprove(activeItem.id, slot as any)}
+                                >
+                                  {isSkipped ? (
+                                    <span className="font-black text-slate-900 text-sm tracking-widest">PASS</span>
+                                  ) : stamps[slot as keyof PurchaseOrderItem['stamps']] ? (
+                                    <div className="flex flex-col items-center">
+                                      <span className={`font-bold text-xs ${slot==='writer'?'text-blue-700':'text-green-700'}`}>{stamps[slot as keyof PurchaseOrderItem['stamps']]?.userId}</span>
+                                      <span className="text-[7px] text-slate-400 mt-0.5">{formatCompletionDate(stamps[slot as keyof PurchaseOrderItem['stamps']]?.timestamp || '', activeItem.recipient?.includes('베트남') || activeItem.recipient?.includes('VIETNAM'))}</span>
+                                    </div>
+                                  ) : (
+                                    activeItem.status === PurchaseOrderSubCategory.PENDING ? <span className="text-[9px] text-slate-300 no-print">{isEn ? 'Approve' : '승인'}</span> : null
+                                  )}
+                                </td>
+                              );
+                            })}
                           </tr>
                         </tbody>
                       </table>
@@ -2552,15 +2664,20 @@ const PurchaseOrderView: React.FC<PurchaseOrderViewProps> = ({ sub, currentUser,
   const renderApprovalSteps = (item: PurchaseOrderItem) => {
     const slots = getApprovalSlots(item.type, item.recipient || '');
     const stepLabelsEn: Record<string, string> = { writer: 'Author', design: 'Design', director: 'Director', ceo: 'CEO' };
-    const steps = slots.map(s => ({ id: s, label: isEn ? (stepLabelsEn[s] || s) : getStampLabel(s), info: item.stamps[s as keyof PurchaseOrderItem['stamps']] }));
+    const steps = slots.map(s => ({
+      id: s,
+      label: isEn ? (stepLabelsEn[s] || s) : getStampLabel(s),
+      info: item.stamps[s as keyof PurchaseOrderItem['stamps']],
+      skipped: (s === 'design' && !!item.skipDesign) || (s === 'director' && !!item.skipDirector) || (s === 'ceo' && !!item.skipCeo)
+    }));
     
     let currentStepIdx = 0;
     for(let i=0; i<steps.length; i++) {
-        if(steps[i].info) currentStepIdx = i+1;
+        if(steps[i].info || steps[i].skipped) currentStepIdx = i+1;
         else break;
     }
     
-    return (<div className="flex gap-4 mt-6">{steps.map((step, idx) => { let dotColor = 'bg-slate-200'; if (step.info) dotColor = 'bg-green-500 shadow-sm'; else if (idx === currentStepIdx) dotColor = item.isResubmitted ? 'bg-red-500 animate-pulse ring-4 ring-red-100' : 'bg-blue-500 animate-pulse ring-4 ring-blue-100'; return (<div key={step.id} className="group/step relative"><div className={`w-6 h-6 rounded-full transition-all duration-300 ${dotColor}`} /><div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-3 px-2 py-1 bg-slate-900 text-white text-[9px] font-black rounded opacity-0 group-hover/step:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-20 uppercase tracking-tighter shadow-2xl">{step.label} {step.info ? `(${step.info.userId})` : idx === currentStepIdx ? (isEn ? '(Pending)' : '(대기)') : ''}</div></div>); })}</div>);
+    return (<div className="flex gap-4 mt-6">{steps.map((step, idx) => { let dotColor = 'bg-slate-200'; if (step.skipped) dotColor = 'bg-slate-400/70 ring-1 ring-slate-400'; else if (step.info) dotColor = 'bg-green-500 shadow-sm'; else if (idx === currentStepIdx) dotColor = item.isResubmitted ? 'bg-red-500 animate-pulse ring-4 ring-red-100' : 'bg-blue-500 animate-pulse ring-4 ring-blue-100'; return (<div key={step.id} className="group/step relative"><div className={`w-6 h-6 rounded-full transition-all duration-300 flex items-center justify-center ${dotColor}`}>{step.skipped && <span className="text-[8px] font-black text-white leading-none">P</span>}</div><div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-3 px-2 py-1 bg-slate-900 text-white text-[9px] font-black rounded opacity-0 group-hover/step:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-20 uppercase tracking-tighter shadow-2xl">{step.label} {step.skipped ? '(PASS)' : step.info ? `(${step.info.userId})` : idx === currentStepIdx ? (isEn ? '(Pending)' : '(대기)') : ''}</div></div>); })}</div>);
   };
 
   return (
