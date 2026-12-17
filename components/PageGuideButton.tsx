@@ -43,15 +43,15 @@ function getGuideContent(view: ViewState, isKo: boolean): GuideContent {
               {
                 heading: '결재 대기 및 빠른 이동',
                 items: [
-                  { label: '내 결재 대기 문서', desc: '로그인한 사용자 차례의 주문서·발주서·사출·베트남 문서를 클릭하면 해당 결재 화면으로 바로 이동합니다.' },
-                  { label: '부서별 현황 카드', desc: '최근 문서 진행 상태를 한눈에 확인하며, 완료된 문서는 10일 후 보관함으로 자동 정리됩니다.' },
-                  { label: '5일 경과 임시저장 알림', desc: '국제인보이스·출하보고서에 5일 이상 지난 임시저장 문서가 있으면 마지막 작성자에게 팝업으로 안내합니다.' }
+                  { label: '내 결재 대기 문서', desc: '로그인한 사용자 차례의 결재 대기 문서를 클릭하면 해당 결재 화면으로 바로 이동합니다.' },
+                  { label: '부서별 현황 카드', desc: '최근 문서 진행 상태를 한눈에 확인하며, 완료된 문서는 10일 후 보관함으로 자동 정리됩니다.' }
+                  
                 ]
               },
               {
                 heading: '공지 및 요청사항',
                 items: [
-                  { label: '공지 등록·수정', desc: '상단 공지/요청사항 영역에서 새 공지를 작성하거나 본인·마스터 권한으로 내용을 수정·삭제할 수 있습니다.' }
+                  { label: '공지 등록·수정', desc: '공지/요청사항 영역에서 새 공지를 작성하거나 본인·마스터 권한으로 내용을 수정·삭제할 수 있습니다.' }
                 ]
               }
             ]
@@ -63,9 +63,9 @@ function getGuideContent(view: ViewState, isKo: boolean): GuideContent {
               {
                 heading: 'Pending Approvals & Navigation',
                 items: [
-                  { label: 'My Pending Approvals', desc: 'Click any Order, PO, Injection, or Vietnam item awaiting your sign-off to jump directly to its review screen.' },
-                  { label: 'Status Summary Cards', desc: 'Monitor active documents by category. Completed documents auto-archive after 10 days.' },
-                  { label: '5-Day Stale Draft Alert', desc: 'If an International Invoice or Shipping Report draft remains unsaved as final for 5+ days, a reminder prompt appears to its last editor.' }
+                  { label: 'My Pending Approvals', desc: 'Clicking a document pending the logged-in user approval redirects directly to the corresponding approval screen..' },
+                  { label: 'Status Summary Cards', desc: 'Monitor active documents by category. Completed documents auto-archive after 10 days.' }
+                  
                 ]
               },
               {
@@ -138,7 +138,8 @@ function getGuideContent(view: ViewState, isKo: boolean): GuideContent {
                 items: [
                   { label: '관리 (+/-) 행 편집', desc: '송장 작성 및 [송장임시] 문서를 다시 열었을 때도 행 추가(+)·삭제(-)가 가능합니다.' },
                   { label: '셀 병합 · 테두리 · 정렬', desc: '임시저장 문서를 다시 연 상태에서도 셀을 드래그해 병합/해제, 좌·중·우 정렬, 실선/점선(외측·내측) 적용 및 실행취소(Ctrl+Z)가 작동합니다.' },
-                  { label: 'Del 키 동작', desc: '입력 칸 내부에서 Del 키는 커서 뒤 글자 1개씩 삭제하며, 다중 셀 드래그 선택 시에는 선택 셀 내용을 한 번에 비웁니다.' }
+                  { label: 'Del 키 동작', desc: '입력 칸 내부에서 Del 키는 커서 뒤 글자 1개씩 삭제하며, 다중 셀 드래그 선택 시에는 선택 셀 내용을 한 번에 비웁니다.' },
+                  { label: '완료 송장 문서 편집', desc: '완료된 송장문서에서 상단 수정 버튼을 눌러 편집, 저장할 수 있습니다.' }
                 ]
               },
               {
@@ -158,7 +159,8 @@ function getGuideContent(view: ViewState, isKo: boolean): GuideContent {
                 items: [
                   { label: 'Row Manage (+/-)', desc: 'Add (+) or delete (-) rows in both new drafts and reopened temporary invoices.' },
                   { label: 'Merge, Borders & Align', desc: 'Cell drag-selection, Merge/Unmerge, alignment, Outer/Inner borders, and Undo remain fully active on reopened temporary documents.' },
-                  { label: 'Del Key Behavior', desc: 'Deletes one character forward when editing inside a cell; clears all selected cells when multiple cells are dragged.' }
+                  { label: 'Del Key Behavior', desc: 'Deletes one character forward when editing inside a cell; clears all selected cells when multiple cells are dragged.' },
+                  { label: 'Edit Completed Invoices', desc: 'In a completed invoice document, click the Edit button at the top to make changes and save.' }
                 ]
               },
               {
