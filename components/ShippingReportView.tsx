@@ -74,6 +74,7 @@ const ShippingReportView: React.FC<ShippingReportViewProps> = ({ sub, editId, cu
   const [isLoading, setIsLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [currentPage, setCurrentPage] = useState(1);
 
   // Form State
   const [formData, setFormData] = useState<ShippingReportItem>({
@@ -111,6 +112,10 @@ const ShippingReportView: React.FC<ShippingReportViewProps> = ({ sub, editId, cu
       console.error('Error loading shipping reports', e);
     }
   }, [sub, editId, dataVersion]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [sub, searchTerm]);
 
   const handleCreateNew = () => {
     const newItem: ShippingReportItem = {
@@ -1124,108 +1129,158 @@ const ShippingReportView: React.FC<ShippingReportViewProps> = ({ sub, editId, cu
           </div>
         </div>
 
-        {viewMode === 'grid' ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-            {filteredItems.map(item => {
-              const lastRev = item.revisionHistory && item.revisionHistory.length > 0 
-                ? item.revisionHistory[item.revisionHistory.length - 1] 
-                : null;
-              const revColor = lastRev ? getInitialsColor(lastRev.initials) : null;
+        {(() => {
+          const isCompletedSub = normalizeSub(sub) === 'shipment_complete';
+          const itemsPerPage = 10;
+          const totalPages = isCompletedSub ? Math.ceil(filteredItems.length / itemsPerPage) : 1;
+          const displayItems = isCompletedSub
+            ? filteredItems.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage)
+            : filteredItems;
 
-              return (
-                <div 
-                  key={item.id}
-                  className="group bg-white p-4 rounded-2xl border border-slate-100 hover:border-blue-500 hover:shadow-lg transition-all cursor-pointer relative flex flex-col justify-between"
-                  onClick={() => handleEdit(item)}
-                >
-                  <div>
-                    <div className="flex justify-between items-start mb-3">
-                      <div className="p-2.5 bg-rose-50 rounded-xl text-rose-600 group-hover:bg-rose-500 group-hover:text-white transition-colors">
-                        <FileText className="w-5 h-5" />
-                      </div>
-                      <button 
-                        onClick={(e) => { e.stopPropagation(); handleDelete(item.id); }}
-                        className="p-1.5 text-slate-300 hover:text-red-500 transition-colors"
+          return (
+            <>
+              {viewMode === 'grid' ? (
+                <div className={isCompletedSub
+                  ? 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6'
+                  : 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4'
+                }>
+                  {displayItems.map(item => {
+                    const lastRev = item.revisionHistory && item.revisionHistory.length > 0 
+                      ? item.revisionHistory[item.revisionHistory.length - 1] 
+                      : null;
+                    const revColor = lastRev ? getInitialsColor(lastRev.initials) : null;
+
+                    return (
+                      <div 
+                        key={item.id}
+                        className={`group bg-white border border-slate-100 hover:border-blue-500 hover:shadow-lg transition-all cursor-pointer relative flex flex-col justify-between ${
+                          isCompletedSub ? 'p-6 rounded-3xl' : 'p-4 rounded-2xl'
+                        }`}
+                        onClick={() => handleEdit(item)}
                       >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                    <h3 className="text-sm font-black text-slate-800 line-clamp-1 mb-0.5">{item.model}</h3>
-                    <p className="text-[10px] font-bold text-slate-400 mb-2">{item.dataDate}</p>
-                  </div>
+                        <div>
+                          <div className={`flex justify-between items-start ${isCompletedSub ? 'mb-4' : 'mb-3'}`}>
+                            <div className={`bg-rose-50 rounded-xl text-rose-600 group-hover:bg-rose-500 group-hover:text-white transition-colors flex items-center justify-center ${
+                              isCompletedSub ? 'w-16 h-20' : 'p-2.5'
+                            }`}>
+                              <FileText className={isCompletedSub ? 'w-8 h-8' : 'w-5 h-5'} />
+                            </div>
+                            <button 
+                              onClick={(e) => { e.stopPropagation(); handleDelete(item.id); }}
+                              className="p-1.5 text-slate-300 hover:text-red-500 transition-colors"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                          <h3 className={`${isCompletedSub ? 'text-base' : 'text-sm'} font-black text-slate-800 line-clamp-1 mb-0.5`}>{item.model}</h3>
+                          <p className="text-[10px] font-bold text-slate-400 mb-2">{item.dataDate}</p>
+                        </div>
 
-                  <div className="space-y-1 pt-2 border-t border-slate-50">
-                    <div className="flex justify-between items-center">
-                      <span className="text-[8px] font-black uppercase tracking-tighter text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded-md">{item.authorId}</span>
-                      <span className="text-[8px] font-bold text-slate-300">{new Date(item.createdAt).toLocaleDateString()}</span>
-                    </div>
-                    {lastRev && (
-                      <div className="flex justify-between items-center text-[8px] font-bold">
-                        <span className={`px-1.5 py-0.2 rounded border ${revColor?.bg} ${revColor?.text} ${revColor?.border}`}>
-                          {isEn ? `Mod: ${lastRev.initials}` : `수정: ${lastRev.initials}`}
-                        </span>
-                        <span className="text-slate-400">{lastRev.date.split(' ')[0]}</span>
+                        <div className="space-y-1 pt-2 border-t border-slate-50">
+                          <div className="flex justify-between items-center">
+                            <span className="text-[8px] font-black uppercase tracking-tighter text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded-md">{item.authorId}</span>
+                            <span className="text-[8px] font-bold text-slate-300">{new Date(item.createdAt).toLocaleDateString()}</span>
+                          </div>
+                          {lastRev && (
+                            <div className="flex justify-between items-center text-[8px] font-bold">
+                              <span className={`px-1.5 py-0.2 rounded border ${revColor?.bg} ${revColor?.text} ${revColor?.border}`}>
+                                {isEn ? `Mod: ${lastRev.initials}` : `수정: ${lastRev.initials}`}
+                              </span>
+                              <span className="text-slate-400">{lastRev.date.split(' ')[0]}</span>
+                            </div>
+                          )}
+                        </div>
                       </div>
-                    )}
-                  </div>
+                    );
+                  })}
                 </div>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-slate-100">
-                  <th className="py-4 px-4 text-xs font-black text-slate-400 uppercase tracking-widest">Model</th>
-                  <th className="py-4 px-4 text-xs font-black text-slate-400 uppercase tracking-widest">Date</th>
-                  <th className="py-4 px-4 text-xs font-black text-slate-400 uppercase tracking-widest">Author</th>
-                  <th className="py-4 px-4 text-xs font-black text-slate-400 uppercase tracking-widest">Last Modified</th>
-                  <th className="py-4 px-4 text-xs font-black text-slate-400 uppercase tracking-widest">Created</th>
-                  <th className="py-4 px-4 text-right text-xs font-black text-slate-400 uppercase tracking-widest">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredItems.map(item => {
-                  const lastRev = item.revisionHistory && item.revisionHistory.length > 0 
-                    ? item.revisionHistory[item.revisionHistory.length - 1] 
-                    : null;
-                  const revColor = lastRev ? getInitialsColor(lastRev.initials) : null;
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-slate-100">
+                        <th className="py-4 px-4 text-xs font-black text-slate-400 uppercase tracking-widest">Model</th>
+                        <th className="py-4 px-4 text-xs font-black text-slate-400 uppercase tracking-widest">Date</th>
+                        <th className="py-4 px-4 text-xs font-black text-slate-400 uppercase tracking-widest">Author</th>
+                        <th className="py-4 px-4 text-xs font-black text-slate-400 uppercase tracking-widest">Last Modified</th>
+                        <th className="py-4 px-4 text-xs font-black text-slate-400 uppercase tracking-widest">Created</th>
+                        <th className="py-4 px-4 text-right text-xs font-black text-slate-400 uppercase tracking-widest">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {displayItems.map(item => {
+                        const lastRev = item.revisionHistory && item.revisionHistory.length > 0 
+                          ? item.revisionHistory[item.revisionHistory.length - 1] 
+                          : null;
+                        const revColor = lastRev ? getInitialsColor(lastRev.initials) : null;
 
-                  return (
-                    <tr 
-                      key={item.id} 
-                      className="group border-b border-slate-50 hover:bg-slate-50/50 cursor-pointer transition-colors"
-                      onClick={() => handleEdit(item)}
-                    >
-                      <td className="py-4 px-4"><span className="text-sm font-black text-slate-800">{item.model}</span></td>
-                      <td className="py-4 px-4"><span className="text-xs font-bold text-slate-500">{item.dataDate}</span></td>
-                      <td className="py-4 px-4"><span className="text-[10px] font-black uppercase text-blue-600 bg-blue-50 px-2 py-0.5 rounded-lg">{item.authorId}</span></td>
-                      <td className="py-4 px-4">
-                        {lastRev ? (
-                          <span className={`text-[10px] font-black px-2 py-0.5 rounded-lg border ${revColor?.bg} ${revColor?.text} ${revColor?.border}`}>
-                            {lastRev.initials} ({lastRev.date})
-                          </span>
-                        ) : (
-                          <span className="text-xs text-slate-300">-</span>
-                        )}
-                      </td>
-                      <td className="py-4 px-4"><span className="text-xs font-bold text-slate-400">{new Date(item.createdAt).toLocaleDateString()}</span></td>
-                      <td className="py-4 px-4 text-right">
-                        <button 
-                          onClick={(e) => { e.stopPropagation(); handleDelete(item.id); }}
-                          className="p-2 text-slate-300 hover:text-red-500 transition-colors"
-                        >
-                          <Trash2 className="w-5 h-5" />
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
+                        return (
+                          <tr 
+                            key={item.id} 
+                            className="group border-b border-slate-50 hover:bg-slate-50/50 cursor-pointer transition-colors"
+                            onClick={() => handleEdit(item)}
+                          >
+                            <td className="py-4 px-4"><span className="text-sm font-black text-slate-800">{item.model}</span></td>
+                            <td className="py-4 px-4"><span className="text-xs font-bold text-slate-500">{item.dataDate}</span></td>
+                            <td className="py-4 px-4"><span className="text-[10px] font-black uppercase text-blue-600 bg-blue-50 px-2 py-0.5 rounded-lg">{item.authorId}</span></td>
+                            <td className="py-4 px-4">
+                              {lastRev ? (
+                                <span className={`text-[10px] font-black px-2 py-0.5 rounded-lg border ${revColor?.bg} ${revColor?.text} ${revColor?.border}`}>
+                                  {lastRev.initials} ({lastRev.date})
+                                </span>
+                              ) : (
+                                <span className="text-xs text-slate-300">-</span>
+                              )}
+                            </td>
+                            <td className="py-4 px-4"><span className="text-xs font-bold text-slate-400">{new Date(item.createdAt).toLocaleDateString()}</span></td>
+                            <td className="py-4 px-4 text-right">
+                              <button 
+                                onClick={(e) => { e.stopPropagation(); handleDelete(item.id); }}
+                                className="p-2 text-slate-300 hover:text-red-500 transition-colors"
+                              >
+                                <Trash2 className="w-5 h-5" />
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {isCompletedSub && totalPages > 1 && (
+                <div className="flex justify-center items-center gap-3 mt-8 no-print pb-4">
+                  <button
+                    onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                    disabled={currentPage === 1}
+                    className="w-10 h-10 flex items-center justify-center bg-white border border-slate-200 rounded-xl disabled:opacity-30 hover:bg-slate-50 transition-all shadow-sm"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7"/></svg>
+                  </button>
+                  <div className="flex gap-2">
+                    {Array.from({ length: totalPages }, (_, i) => i + 1).map(pageNum => (
+                      <button
+                        key={pageNum}
+                        onClick={() => setCurrentPage(pageNum)}
+                        className={`w-10 h-10 rounded-xl font-black text-sm transition-all ${currentPage === pageNum ? 'bg-blue-600 text-white shadow-lg shadow-blue-200' : 'bg-white border border-slate-200 text-slate-400 hover:bg-slate-50'}`}
+                      >
+                        {pageNum}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                    disabled={currentPage === totalPages}
+                    className="w-10 h-10 flex items-center justify-center bg-white border border-slate-200 rounded-xl disabled:opacity-30 hover:bg-slate-50 transition-all shadow-sm"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7"/></svg>
+                  </button>
+                </div>
+              )}
+            </>
+          );
+        })()}
         
         {filteredItems.length === 0 && (
           <div className="py-20 text-center text-slate-300 font-bold italic">

@@ -97,7 +97,12 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
     setCurrentPage(1);
     setActiveItem(null);
     setSelectedRoom(null);
-  }, [sub, searchTerm]);
+    setSearchTerm('');
+  }, [sub]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, selectedRoom]);
 
   const handleFileUpload = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -1369,15 +1374,14 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
   };
 
   const renderList = () => {
+    const isRoomSearchEnabled = sub === InjectionOrderSubCategory.INBOX && !!selectedRoom;
     const filteredItems = items
       .filter(item => {
-        const term = searchTerm.toLowerCase().trim();
-        const isInboxRoomDirectory = sub === InjectionOrderSubCategory.INBOX && !selectedRoom;
+        const term = isRoomSearchEnabled ? searchTerm.toLowerCase().trim() : '';
         const matchesSearch = !term ||
           (item.title || '').toLowerCase().includes(term) ||
           (item.item || '').toLowerCase().includes(term) ||
           (item.authorId || '').toLowerCase().includes(term) ||
-          (isInboxRoomDirectory && (item.recipient || '').toLowerCase().includes(term)) ||
           (Array.isArray(item.rows) && item.rows.some((r: any) =>
             (r.itemName || '').toLowerCase().includes(term) ||
             (r.partName || '').toLowerCase().includes(term) ||
@@ -1400,15 +1404,6 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
               <h2 className="text-3xl font-black text-slate-900 tracking-tight">{isEn ? 'Injection Inbox (Rooms)' : '사출 수신함 (Rooms)'}</h2>
               <p className="text-slate-500 font-bold mt-1">{isEn ? 'Purchase order archive organized by recipient.' : '수신처별로 분류된 발주서 보관함입니다.'}</p>
             </div>
-            <div className="relative w-80">
-              <input 
-                type="text"
-                placeholder={isEn ? 'Search recipient...' : '수신처 검색...'}
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-4 pr-10 py-2.5 bg-white border border-slate-200 rounded-full text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-sm"
-              />
-            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
@@ -1417,7 +1412,7 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
               return (
                 <div 
                   key={room} 
-                  onClick={() => setSelectedRoom(room)}
+                  onClick={() => { setSelectedRoom(room); setSearchTerm(''); }}
                   className="bg-white p-8 rounded-[2rem] border border-slate-200 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all cursor-pointer group relative overflow-hidden"
                 >
                   <div className="absolute top-0 left-0 w-full h-2 bg-orange-500" />
@@ -1463,7 +1458,7 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
           <div className="flex items-center gap-4">
             {sub === InjectionOrderSubCategory.INBOX && selectedRoom && (
               <button 
-                onClick={() => setSelectedRoom(null)}
+                onClick={() => { setSelectedRoom(null); setSearchTerm(''); }}
                 className="p-2 bg-slate-100 text-slate-600 rounded-full hover:bg-slate-200 transition-all"
               >
                 <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
@@ -1502,18 +1497,20 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
               </div>
             </div>
             
-            <div className="relative w-full md:w-80">
-              <input 
-                type="text"
-                placeholder={isEn ? 'Search title or item name...' : '제목 또는 품명 검색...'}
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-4 pr-10 py-2.5 bg-white border border-slate-200 rounded-full text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-sm"
-              />
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-              </svg>
-            </div>
+            {isRoomSearchEnabled && (
+              <div className="relative w-full md:w-80">
+                <input 
+                  type="text"
+                  placeholder={isEn ? 'Search title or item name...' : '제목 또는 품명 검색...'}
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="w-full pl-4 pr-10 py-2.5 bg-white border border-slate-200 rounded-full text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-sm"
+                />
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+              </div>
+            )}
           </div>
         </div>
         

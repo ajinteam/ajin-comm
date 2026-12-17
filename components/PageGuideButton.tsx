@@ -581,19 +581,14 @@ function getGuideContent(view: ViewState, isKo: boolean): GuideContent {
 
 export const PageGuideButton: React.FC<PageGuideButtonProps> = ({ currentView, userInitials, englishMode }) => {
   const isKo = !englishMode && /[가-힣]/.test(userInitials || '');
-  const [isPinned, setIsPinned] = useState(false);
-  const [isHovered, setIsHovered] = useState(false);
+  const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
-  const hoverCloseTimerRef = useRef<number | null>(null);
-
-  const isOpen = isPinned || isHovered;
 
   const content = useMemo(() => getGuideContent(currentView, isKo), [currentView, isKo]);
 
-  // Reset pin when navigating between pages
+  // Reset open state when navigating between pages
   useEffect(() => {
-    setIsPinned(false);
-    setIsHovered(false);
+    setIsOpen(false);
   }, [currentView]);
 
   // Outside click and Escape key close
@@ -602,15 +597,13 @@ export const PageGuideButton: React.FC<PageGuideButtonProps> = ({ currentView, u
 
     const handleMouseDown = (e: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setIsPinned(false);
-        setIsHovered(false);
+        setIsOpen(false);
       }
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setIsPinned(false);
-        setIsHovered(false);
+        setIsOpen(false);
       }
     };
 
@@ -622,45 +615,13 @@ export const PageGuideButton: React.FC<PageGuideButtonProps> = ({ currentView, u
     };
   }, [isOpen]);
 
-  useEffect(() => {
-    return () => {
-      if (hoverCloseTimerRef.current) {
-        window.clearTimeout(hoverCloseTimerRef.current);
-      }
-    };
-  }, []);
-
-  const handleMouseEnter = () => {
-    if (hoverCloseTimerRef.current) {
-      window.clearTimeout(hoverCloseTimerRef.current);
-      hoverCloseTimerRef.current = null;
-    }
-    setIsHovered(true);
-  };
-
-  const handleMouseLeave = () => {
-    if (hoverCloseTimerRef.current) {
-      window.clearTimeout(hoverCloseTimerRef.current);
-    }
-    hoverCloseTimerRef.current = window.setTimeout(() => {
-      setIsHovered(false);
-    }, 150);
-  };
-
   const handleToggleClick = () => {
-    if (isPinned) {
-      setIsPinned(false);
-      setIsHovered(false);
-    } else {
-      setIsPinned(true);
-    }
+    setIsOpen(prev => !prev);
   };
 
   return (
     <div
       ref={containerRef}
-      onMouseEnter={handleMouseEnter}
-      onMouseLeave={handleMouseLeave}
       className="relative inline-flex items-center no-print z-40"
     >
       <button
@@ -668,7 +629,7 @@ export const PageGuideButton: React.FC<PageGuideButtonProps> = ({ currentView, u
         onClick={handleToggleClick}
         aria-expanded={isOpen}
         aria-label={isKo ? '페이지 사용 설명 열기' : 'Open page guide'}
-        title={isKo ? '클릭으로 고정 / 마우스 올리면 미리보기' : 'Hover to preview / Click to pin'}
+        title={isKo ? '클릭하여 사용 설명 열기/닫기' : 'Click to toggle page guide'}
         className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] font-bold tracking-tight transition-colors whitespace-nowrap select-none cursor-pointer ${
           isOpen
             ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
@@ -710,22 +671,14 @@ export const PageGuideButton: React.FC<PageGuideButtonProps> = ({ currentView, u
               </div>
             </div>
             <div className="flex items-center gap-2 shrink-0 pt-0.5">
-              <span className="text-[10px] font-semibold text-slate-400 whitespace-nowrap">
-                {isPinned ? (isKo ? '고정됨' : 'Pinned') : isKo ? '클릭 시 고정' : 'Click to pin'}
-              </span>
-              {isPinned && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsPinned(false);
-                    setIsHovered(false);
-                  }}
-                  aria-label={isKo ? '닫기' : 'Close'}
-                  className="w-5 h-5 inline-flex items-center justify-center rounded text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 text-xs font-bold"
-                >
-                  ×
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                aria-label={isKo ? '닫기' : 'Close'}
+                className="w-5 h-5 inline-flex items-center justify-center rounded text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 text-xs font-bold"
+              >
+                ×
+              </button>
             </div>
           </div>
 

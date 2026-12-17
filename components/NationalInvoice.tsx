@@ -163,11 +163,17 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
   const [viewMode, setViewMode] = useState<'ICON' | 'LIST'>('ICON');
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
+  const [selectedConsigneeKey, setSelectedConsigneeKey] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const itemsPerPage = 10;
   const isMaster = currentUser.loginId === 'AJ5200';
   const isEn = !!currentUser.englishMode;
   const remarksRef = useRef<HTMLTextAreaElement>(null);
+
+  const getConsigneeFolderKey = (consigneeName?: string): string => {
+    const trimmed = (consigneeName || '').trim();
+    return trimmed ? trimmed.toUpperCase() : '__UNASSIGNED__';
+  };
   
   const getInitialFormData = (type: 'COMMERCIAL' | 'NON-COMMERCIAL' | 'SAMPLE' | 'PROFORMA' = 'COMMERCIAL'): Partial<NationalInvoiceItem> => {
     const isNonCommercial = type === 'NON-COMMERCIAL';
@@ -378,24 +384,34 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
     }
   }, [sub, editId, items]);
 
-  // Remember page numbers per subcategory so viewing an invoice and returning doesn't reset to page 1
+  // Remember page numbers per subcategory (and per recipient folder in COMPLETED) so viewing an invoice and returning doesn't reset to page 1
   const pageMapRef = useRef<Record<string, number>>({});
   const prevSubRef = useRef<string>(sub);
 
+  const getPageMapKey = () => {
+    if (normalizeSub(sub) === 'invoice_complete' && selectedConsigneeKey) {
+      return `${sub}:${selectedConsigneeKey}`;
+    }
+    return sub;
+  };
+
   useEffect(() => {
-    // When sub changes (e.g. from CREATE back to COMPLETED or DRAFT)
     if (sub !== NationalInvoiceSubCategory.CREATE) {
-      const savedPage = pageMapRef.current[sub] || 1;
+      if (normalizeSub(sub) !== 'invoice_complete') {
+        setSelectedConsigneeKey(null);
+      }
+      const key = (normalizeSub(sub) === 'invoice_complete' && selectedConsigneeKey) ? `${sub}:${selectedConsigneeKey}` : sub;
+      const savedPage = pageMapRef.current[key] || 1;
       setCurrentPage(savedPage);
     }
     prevSubRef.current = sub;
-  }, [sub]);
+  }, [sub, selectedConsigneeKey]);
 
-  // When user actively changes page in the current subcategory, remember it
+  // When user actively changes page in the current subcategory/folder, remember it
   const handlePageChange = (pageNum: number) => {
     setCurrentPage(pageNum);
     if (sub !== NationalInvoiceSubCategory.CREATE) {
-      pageMapRef.current[sub] = pageNum;
+      pageMapRef.current[getPageMapKey()] = pageNum;
     }
   };
 
@@ -1426,6 +1442,9 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
       : [newItem, ...items];
       
     saveItems(newItems, newItem);
+    if (status === NationalInvoiceSubCategory.COMPLETED) {
+      setSelectedConsigneeKey(getConsigneeFolderKey(newItem.consigneeName));
+    }
     alert(isEn
       ? `${status === NationalInvoiceSubCategory.TEMPORARY ? 'Saved as draft.' : 'Completed and saved.'}`
       : `${status === NationalInvoiceSubCategory.TEMPORARY ? '임시저장' : '작성완료'} 되었습니다.`);
@@ -2653,8 +2672,16 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
       return matches;
     };
 
-    const filtered = items.filter(item => {
-      if (normalizeSub(item.status || '') !== normalizeSub(sub)) return false;
+    const isCompletedList = normalizeSub(sub) === 'invoice_complete';
+    const allSubItems = items
+      .filter(item => normalizeSub(item.status || '') === normalizeSub(sub))
+      .sort((a, b) => {
+        const dateA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+        const dateB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+        return dateB - dateA;
+      });
+
+    const baseFiltered = allSubItems.filter(item => {
       if (!searchTerm) return true;
       
       const term = searchTerm.trim().toLowerCase();
@@ -2697,11 +2724,143 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
       });
 
       return matchRow;
-    }).sort((a, b) => {
-      const dateA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
-      const dateB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
-      return dateB - dateA;
     });
+
+    // Completed National Invoices -> Recipient folder directory when no folder is selected
+    if (isCompletedList && !selectedConsigneeKey) {
+      const folderMap = new Map<string, {
+        key: string;
+        name: string;
+        items: NationalInvoiceItem[];
+        latestDate: number;
+      }>();
+
+      baseFiltered.forEach(item => {
+        const key = getConsigneeFolderKey(item.consigneeName);
+        const displayName = (item.consigneeName || '').trim() || (isEn ? 'Unassigned Recipient' : '수신처 미지정');
+        const createdMs = item.createdAt ? new Date(item.createdAt).getTime() : 0;
+        const existing = folderMap.get(key);
+        if (existing) {
+          existing.items.push(item);
+          if (createdMs > existing.latestDate) {
+            existing.latestDate = createdMs;
+          }
+        } else {
+          folderMap.set(key, {
+            key,
+            name: displayName,
+            items: [item],
+            latestDate: createdMs
+          });
+        }
+      });
+
+      const folders = Array.from(folderMap.values()).sort((a, b) => {
+        if (b.latestDate !== a.latestDate) return b.latestDate - a.latestDate;
+        return a.name.localeCompare(b.name);
+      });
+
+      return (
+        <div className="space-y-6 text-left pb-12">
+          <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
+            <div>
+              <h2 className="text-3xl font-black text-slate-900">{NATIONAL_INVOICE_LABELS[sub] || sub}</h2>
+              <p className="text-slate-500 text-sm font-bold mt-2">
+                {isEn
+                  ? `${folders.length} Recipient Folders · ${baseFiltered.length} Invoices`
+                  : `수신처 폴더 ${folders.length}개 · 총 ${baseFiltered.length}건`}
+              </p>
+            </div>
+
+            <div className="relative w-full md:max-w-md">
+              <input 
+                type="text" 
+                placeholder={isEn ? 'Search item, model (KPN-), #drawing (#211409), consignee...' : '품명, 모델명(KPN-), #도번(#211409), 수신처 검색...'} 
+                className="w-full pl-4 pr-10 py-2.5 rounded-2xl border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none text-sm font-medium bg-white shadow-sm transition-all"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+              {searchTerm ? (
+                <button
+                  onClick={() => setSearchTerm('')}
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 rounded-full hover:bg-slate-100 transition-colors"
+                  title={isEn ? 'Clear search' : '검색어 지우기'}
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              ) : (
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+              )}
+            </div>
+          </div>
+
+          {folders.length === 0 ? (
+            <div className="bg-white p-12 rounded-3xl border border-slate-200 text-center">
+              <p className="text-slate-400 font-medium">{isEn ? 'No matching recipient folders found.' : '일치하는 수신처 폴더가 없습니다.'}</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+              {folders.map(folder => {
+                const consigneeTheme = getConsigneeAddressTheme(folder.name);
+                const latestItem = folder.items[0];
+                const latestDateStr = latestItem?.createdAt ? new Date(latestItem.createdAt).toLocaleDateString() : '';
+
+                return (
+                  <div
+                    key={folder.key}
+                    onClick={() => {
+                      setSelectedConsigneeKey(folder.key);
+                      setCurrentPage(pageMapRef.current[`${sub}:${folder.key}`] || 1);
+                    }}
+                    className="bg-white p-7 rounded-[2rem] border border-slate-200 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all cursor-pointer group relative overflow-hidden flex flex-col justify-between"
+                  >
+                    <div className={`absolute top-0 left-0 w-full h-2 ${consigneeTheme.badge.split(' ')[0] || 'bg-blue-500'}`} />
+                    <div>
+                      <div className="flex items-center justify-between mb-5">
+                        <div className={`p-3.5 rounded-2xl border group-hover:scale-110 transition-transform ${consigneeTheme.container}`}>
+                          <svg xmlns="http://www.w3.org/2000/svg" className="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+                          </svg>
+                        </div>
+                        <span className={`px-3 py-1 rounded-full text-xs ${consigneeTheme.badge}`}>
+                          {isEn ? `${folder.items.length} DOCS` : `${folder.items.length}건`}
+                        </span>
+                      </div>
+                      <h3 className="text-lg font-black text-slate-900 mb-1.5 line-clamp-2 group-hover:text-blue-600 transition-colors" title={folder.name}>
+                        {folder.name}
+                      </h3>
+                      <p className="text-[11px] text-slate-400 font-bold uppercase tracking-wider">
+                        {isEn ? 'Consignee Folder' : '수신처 보관함'}
+                      </p>
+                    </div>
+
+                    <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between text-xs">
+                      <span className="font-bold text-slate-500 truncate max-w-[140px]">
+                        {latestItem?.invoiceNo || 'NO-NUMBER'}
+                      </span>
+                      <span className="font-mono text-[11px] text-slate-400 shrink-0">{latestDateStr}</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    const filtered = isCompletedList && selectedConsigneeKey
+      ? baseFiltered.filter(item => getConsigneeFolderKey(item.consigneeName) === selectedConsigneeKey)
+      : baseFiltered;
+
+    const selectedFolderDisplayName = isCompletedList && selectedConsigneeKey
+      ? (allSubItems.find(item => getConsigneeFolderKey(item.consigneeName) === selectedConsigneeKey)?.consigneeName?.trim()
+          || (selectedConsigneeKey === '__UNASSIGNED__' ? (isEn ? 'Unassigned Recipient' : '수신처 미지정') : selectedConsigneeKey))
+      : null;
 
     const totalPages = Math.ceil(filtered.length / itemsPerPage);
     const paginatedItems = filtered.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
@@ -2710,7 +2869,25 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
       <div className="space-y-6 text-left pb-12">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
           <div>
-            <h2 className="text-3xl font-black text-slate-900">{NATIONAL_INVOICE_LABELS[sub] || sub}</h2>
+            <div className="flex flex-wrap items-center gap-3">
+              {isCompletedList && selectedConsigneeKey && (
+                <button
+                  onClick={() => {
+                    setSelectedConsigneeKey(null);
+                    setSearchTerm('');
+                  }}
+                  className="flex items-center gap-1.5 px-3.5 py-2 bg-white border border-slate-200 text-slate-700 rounded-xl font-bold text-xs hover:bg-slate-50 transition-all shadow-sm"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7" />
+                  </svg>
+                  {isEn ? 'All Folders' : '폴더 목록'}
+                </button>
+              )}
+              <h2 className="text-3xl font-black text-slate-900">
+                {selectedFolderDisplayName || NATIONAL_INVOICE_LABELS[sub] || sub}
+              </h2>
+            </div>
             <div className="flex items-center gap-4 mt-2">
               <p className="text-slate-500 text-sm">{isEn ? `Total ${filtered.length}` : `총 ${filtered.length}건`}</p>
               <div className="h-4 w-[1px] bg-slate-300"></div>
