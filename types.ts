@@ -267,11 +267,26 @@ export interface InvoiceRow {
   qtyConfirm?: StampInfo;
   remarks: string;
   isDeleted?: boolean;
+  changedFields?: string[];
+  prevValues?: Record<string, string>;
   modLog?: {
     userId: string;
     timestamp: string;
     type: 'DELETE' | 'EDIT';
   };
+}
+
+export interface InvoiceEditChange {
+  target: string;
+  field: string;
+  before: string;
+  after: string;
+}
+
+export interface InvoiceEditHistoryEntry {
+  userId: string;
+  timestamp: string;
+  changes: InvoiceEditChange[];
 }
 
 export interface InvoiceItem {
@@ -294,6 +309,11 @@ export interface InvoiceItem {
     writer?: StampInfo;
     final?: StampInfo;
   };
+  changedHeaderFields?: string[];
+  prevHeaderValues?: Record<string, string>;
+  lastModifiedBy?: string;
+  lastModifiedAt?: string;
+  editHistory?: InvoiceEditHistoryEntry[];
 }
 
 export enum NationalInvoiceSubCategory {

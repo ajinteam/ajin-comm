@@ -90,7 +90,7 @@ function getGuideContent(view: ViewState, isKo: boolean): GuideContent {
                 items: [
                   { label: '관리 (+/-)', desc: '우측 관리 열의 + 버튼은 바로 아래 행 추가, - 버튼은 해당 행을 삭제합니다.' },
                   { label: '서울 구매주체 PASS', desc: '구매주체를 [서울]로 선택하면 과장·법인장 결재란에 연한 PASS가 표시됩니다. 작성자 구분 없이 클릭할 때마다 진한 PASS(생략) ↔ 비활성이 반복 전환됩니다.' },
-                  { label: '반송 건 수정', desc: '결재반송 문서는 수정 후 재상신할 수 있으며 변경된 셀이 구분 표시됩니다.' }
+                  { label: '반송 건 수정', desc: '결재반송 문서는 수정 후 재요청할 수 있으며 변경된 셀이 구분 표시됩니다.' }
                 ]
               },
               {
@@ -144,7 +144,7 @@ function getGuideContent(view: ViewState, isKo: boolean): GuideContent {
               {
                 heading: '완료 송장 수량 확인',
                 items: [
-                  { label: '도장 및 일괄 확인', desc: '서울·대천·베트남 완료 송장에서 품목별 수량 확인 도장을 찍거나 상단 일괄 확인으로 처리할 수 있습니다.' }
+                  { label: '수량 확인 완료', desc: '서울·대천·베트남 완료 송장에서 상단 수량 확인 완료로 각 수신처 보관으로 이동 처리할 수 있습니다.' }
                 ]
               }
             ]
@@ -404,7 +404,7 @@ function getGuideContent(view: ViewState, isKo: boolean): GuideContent {
               {
                 heading: '검색 및 활용',
                 items: [
-                  { label: '통합 검색', desc: '기종, 품명, 도번, 사출처 키워드로 기존 사출발주 이력과 단가·사양을 빠르게 조회할 수 있습니다.' }
+                  { label: '통합 검색', desc: '기종, 품명, 도번, 사출처 키워드로 기존 사출발주 이력과 사양을 빠르게 조회할 수 있습니다.' }
                 ]
               }
             ]

@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { InvoiceSubCategory, InvoiceItem, InvoiceRow, UserAccount, ViewState, MainCategory } from '../types';
+import { InvoiceSubCategory, InvoiceItem, InvoiceRow, InvoiceEditChange, InvoiceEditHistoryEntry, UserAccount, ViewState, MainCategory } from '../types';
 import { saveSingleDoc, deleteSingleDoc } from '../supabase';
 import { printHtmlContent } from '../utils/printHelper';
 
@@ -89,6 +89,8 @@ const formatNumberWithCommas = (str: any): string => {
 const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, dataVersion }) => {
   const [invoices, setInvoices] = useState<InvoiceItem[]>([]);
   const [activeInvoice, setActiveInvoice] = useState<InvoiceItem | null>(null);
+  const [isEditingCompleted, setIsEditingCompleted] = useState(false);
+  const [editOriginalInvoice, setEditOriginalInvoice] = useState<InvoiceItem | null>(null);
   const [isPreviewing, setIsPreviewing] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [viewMode, setViewMode] = useState<'ICON' | 'DETAIL'>('ICON');
@@ -196,7 +198,7 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
     if (saved) {
       const parsedInvoices = JSON.parse(saved);
       setInvoices(parsedInvoices);
-      if (activeInvoice) {
+      if (activeInvoice && !isEditingCompleted) {
         const updatedActive = parsedInvoices.find((i: InvoiceItem) => i.id === activeInvoice.id);
         if (updatedActive) {
           setActiveInvoice(updatedActive);
@@ -210,6 +212,8 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
   
   useEffect(() => {
     setCurrentPage(1);
+    setIsEditingCompleted(false);
+    setEditOriginalInvoice(null);
   }, [sub, searchTerm]);
 
   const takeSnapshot = useCallback(() => {
@@ -236,17 +240,26 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
     try {
       const data = JSON.parse(last);
       if (activeInvoice) {
-        const currentFullList = JSON.parse(localStorage.getItem('ajin_invoices') || '[]');
-        let nextActive: InvoiceItem | undefined;
-        const updated = currentFullList.map((inv: InvoiceItem) => {
-          if (inv.id === activeInvoice.id) {
-            nextActive = { ...inv, rows: data.rows, merges: data.merges, aligns: data.aligns, borders: data.borders };
-            return nextActive;
-          }
-          return inv;
-        });
-        saveInvoices(updated, nextActive);
-        if (nextActive) setActiveInvoice(nextActive);
+        if (isEditingCompleted) {
+          setActiveInvoice(prev => prev ? { ...prev, rows: data.rows, merges: data.merges, aligns: data.aligns, borders: data.borders } : prev);
+          setFormCargo(data.formCargo || '');
+          setFormWeight(data.formWeight || '');
+          setFormBoxQty(data.formBoxQty || '');
+          setFormDate(data.formDate || '');
+          setFormRecipient(data.formRecipient || 'SEOUL');
+        } else {
+          const currentFullList = JSON.parse(localStorage.getItem('ajin_invoices') || '[]');
+          let nextActive: InvoiceItem | undefined;
+          const updated = currentFullList.map((inv: InvoiceItem) => {
+            if (inv.id === activeInvoice.id) {
+              nextActive = { ...inv, rows: data.rows, merges: data.merges, aligns: data.aligns, borders: data.borders };
+              return nextActive;
+            }
+            return inv;
+          });
+          saveInvoices(updated, nextActive);
+          if (nextActive) setActiveInvoice(nextActive);
+        }
       } else {
         setFormRows(data.rows);
         setFormCargo(data.formCargo || '');
@@ -260,7 +273,7 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
       setBorders(data.borders || {});
       setUndoStack(rest);
     } catch (e) { console.error('Undo failed', e); }
-  }, [undoStack, activeInvoice]);
+  }, [undoStack, activeInvoice, isEditingCompleted]);
 
   const saveInvoices = (items: InvoiceItem[], updatedDoc?: InvoiceItem) => {
     setInvoices(items);
@@ -281,6 +294,14 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
     }
     if (!activeInvoice) {
       setFormRows(prev => prev.map(row => row.id === rowId ? { ...row, [field]: processedValue } : row));
+    } else if (isEditingCompleted) {
+      setActiveInvoice(prev => {
+        if (!prev) return prev;
+        const updatedRows = prev.rows.map(row =>
+          row.id === rowId ? { ...row, [field]: processedValue } as InvoiceRow : row
+        );
+        return { ...prev, rows: updatedRows };
+      });
     } else {
       const currentFullList = JSON.parse(localStorage.getItem('ajin_invoices') || '[]');
       const updatedList = currentFullList.map((inv: InvoiceItem) => {
@@ -305,7 +326,7 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
       if (currentActive) setActiveInvoice(currentActive);
       
     }
-  }, [currentUser, activeInvoice]);
+  }, [currentUser, activeInvoice, isEditingCompleted]);
 
   const handleBorderApply = useCallback((target: 'outer' | 'inner', style: string) => {
     if (!selection) return;
@@ -334,19 +355,23 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
     }
     setBorders(newBorders);
     if (activeInvoice) {
-      const currentFullList = JSON.parse(localStorage.getItem('ajin_invoices') || '[]');
-      let updatedDoc: InvoiceItem | undefined;
-      const updated = currentFullList.map((inv: InvoiceItem) => {
-        if (inv.id === activeInvoice.id) {
-          updatedDoc = { ...inv, borders: newBorders };
-          return updatedDoc;
-        }
-        return inv;
-      });
-      saveInvoices(updated, updatedDoc);
-      if (updatedDoc) setActiveInvoice(updatedDoc);
+      if (isEditingCompleted) {
+        setActiveInvoice(prev => prev ? { ...prev, borders: newBorders } : prev);
+      } else {
+        const currentFullList = JSON.parse(localStorage.getItem('ajin_invoices') || '[]');
+        let updatedDoc: InvoiceItem | undefined;
+        const updated = currentFullList.map((inv: InvoiceItem) => {
+          if (inv.id === activeInvoice.id) {
+            updatedDoc = { ...inv, borders: newBorders };
+            return updatedDoc;
+          }
+          return inv;
+        });
+        saveInvoices(updated, updatedDoc);
+        if (updatedDoc) setActiveInvoice(updatedDoc);
+      }
     }
-  }, [selection, borders, takeSnapshot, activeInvoice]);
+  }, [selection, borders, takeSnapshot, activeInvoice, isEditingCompleted]);
 
   const handlePaste = (e: React.ClipboardEvent, startRowIdx: number, startColIdx: number) => {
     const pasteData = e.clipboardData.getData('text');
@@ -357,7 +382,28 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
     const grid = lines.map(row => row.split('\t'));
     const fields: (keyof InvoiceRow)[] = ['model', 'drawingNo', 'itemName', 'qty', 'qtyExtra', 'completionExtra', 'completionStatus', 'remarks'];
 
-    if (activeInvoice) {
+    if (activeInvoice && isEditingCompleted) {
+      setActiveInvoice(prev => {
+        if (!prev) return prev;
+        let newRows = [...prev.rows];
+        grid.forEach((pRow, rOffset) => {
+          const rIdx = startRowIdx + rOffset;
+          if (!newRows[rIdx]) newRows[rIdx] = { id: Math.random().toString(36).substr(2, 9), model: '', drawingNo: '', itemName: '', qty: '', qtyExtra: '', completionExtra: '', completionStatus: '', remarks: '' };
+          pRow.forEach((pCell, cOffset) => {
+            const cIdx = startColIdx + cOffset;
+            if (cIdx < fields.length) {
+              const field = fields[cIdx];
+              let val = pCell;
+              if (field === 'qty' || field === 'qtyExtra') {
+                val = formatNumberWithCommas(pCell);
+              }
+              newRows[rIdx] = { ...newRows[rIdx], [field]: val } as InvoiceRow;
+            }
+          });
+        });
+        return { ...prev, rows: newRows };
+      });
+    } else if (activeInvoice) {
       const currentFullList = JSON.parse(localStorage.getItem('ajin_invoices') || '[]');
       const updatedList = currentFullList.map((inv: InvoiceItem) => {
         if (inv.id === activeInvoice.id) {
@@ -429,6 +475,9 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
           if (!activeInvoice) {
             takeSnapshot();
             setFormRows(prev => [...prev, newRow]);
+          } else if (isEditingCompleted) {
+            takeSnapshot();
+            setActiveInvoice(prev => prev ? { ...prev, rows: [...prev.rows, newRow] } : prev);
           } else {
             takeSnapshot();
             const currentFullList = JSON.parse(localStorage.getItem('ajin_invoices') || '[]');
@@ -478,20 +527,24 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
     newMerges[`${minR}-${minC}`] = { rS: rowSpan, cS: colSpan };
     setMerges(newMerges);
     if (activeInvoice) {
-      const currentFullList = JSON.parse(localStorage.getItem('ajin_invoices') || '[]');
-      let updatedDoc: InvoiceItem | undefined;
-      const updated = currentFullList.map((inv: InvoiceItem) => {
-        if (inv.id === activeInvoice.id) {
-          updatedDoc = { ...inv, merges: newMerges };
-          return updatedDoc;
-        }
-        return inv;
-      });
-      saveInvoices(updated, updatedDoc);
-      if (updatedDoc) setActiveInvoice(updatedDoc);
+      if (isEditingCompleted) {
+        setActiveInvoice(prev => prev ? { ...prev, merges: newMerges } : prev);
+      } else {
+        const currentFullList = JSON.parse(localStorage.getItem('ajin_invoices') || '[]');
+        let updatedDoc: InvoiceItem | undefined;
+        const updated = currentFullList.map((inv: InvoiceItem) => {
+          if (inv.id === activeInvoice.id) {
+            updatedDoc = { ...inv, merges: newMerges };
+            return updatedDoc;
+          }
+          return inv;
+        });
+        saveInvoices(updated, updatedDoc);
+        if (updatedDoc) setActiveInvoice(updatedDoc);
+      }
     }
     setSelection(null);
-  }, [selection, merges, takeSnapshot, activeInvoice]);
+  }, [selection, merges, takeSnapshot, activeInvoice, isEditingCompleted]);
 
   const handleUnmerge = useCallback(() => {
     if (!selection) return;
@@ -507,20 +560,24 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
     }
     setMerges(newMerges);
     if (activeInvoice) {
-      const currentFullList = JSON.parse(localStorage.getItem('ajin_invoices') || '[]');
-      let updatedDoc: InvoiceItem | undefined;
-      const updated = currentFullList.map((inv: InvoiceItem) => {
-        if (inv.id === activeInvoice.id) {
-          updatedDoc = { ...inv, merges: newMerges };
-          return updatedDoc;
-        }
-        return inv;
-      });
-      saveInvoices(updated, updatedDoc);
-      if (updatedDoc) setActiveInvoice(updatedDoc);
+      if (isEditingCompleted) {
+        setActiveInvoice(prev => prev ? { ...prev, merges: newMerges } : prev);
+      } else {
+        const currentFullList = JSON.parse(localStorage.getItem('ajin_invoices') || '[]');
+        let updatedDoc: InvoiceItem | undefined;
+        const updated = currentFullList.map((inv: InvoiceItem) => {
+          if (inv.id === activeInvoice.id) {
+            updatedDoc = { ...inv, merges: newMerges };
+            return updatedDoc;
+          }
+          return inv;
+        });
+        saveInvoices(updated, updatedDoc);
+        if (updatedDoc) setActiveInvoice(updatedDoc);
+      }
     }
     setSelection(null);
-  }, [selection, merges, takeSnapshot, activeInvoice]);
+  }, [selection, merges, takeSnapshot, activeInvoice, isEditingCompleted]);
 
   const handleAlign = useCallback((align: 'left' | 'center' | 'right') => {
     if (!selection) return;
@@ -532,19 +589,23 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
     for (let r = minR; r <= maxR; r++) { for (let c = minC; c <= maxC; c++) { newAligns[`${r}-${c}`] = align; } }
     setAligns(newAligns);
     if (activeInvoice) {
-      const currentFullList = JSON.parse(localStorage.getItem('ajin_invoices') || '[]');
-      let updatedDoc: InvoiceItem | undefined;
-      const updated = currentFullList.map((inv: InvoiceItem) => {
-        if (inv.id === activeInvoice.id) {
-          updatedDoc = { ...inv, aligns: newAligns };
-          return updatedDoc;
-        }
-        return inv;
-      });
-      saveInvoices(updated, updatedDoc);
-      if (updatedDoc) setActiveInvoice(updatedDoc);
+      if (isEditingCompleted) {
+        setActiveInvoice(prev => prev ? { ...prev, aligns: newAligns } : prev);
+      } else {
+        const currentFullList = JSON.parse(localStorage.getItem('ajin_invoices') || '[]');
+        let updatedDoc: InvoiceItem | undefined;
+        const updated = currentFullList.map((inv: InvoiceItem) => {
+          if (inv.id === activeInvoice.id) {
+            updatedDoc = { ...inv, aligns: newAligns };
+            return updatedDoc;
+          }
+          return inv;
+        });
+        saveInvoices(updated, updatedDoc);
+        if (updatedDoc) setActiveInvoice(updatedDoc);
+      }
     }
-  }, [selection, aligns, takeSnapshot, activeInvoice]);
+  }, [selection, aligns, takeSnapshot, activeInvoice, isEditingCompleted]);
 
   const handleClearSelectionText = useCallback(() => {
     if (!selection) return;
@@ -564,6 +625,18 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
           }
         }
         return next;
+      });
+    } else if (isEditingCompleted) {
+      setActiveInvoice(prev => {
+        if (!prev) return prev;
+        const nextRows = [...prev.rows];
+        for (let r = minR; r <= maxR; r++) {
+          if (!nextRows[r]) continue;
+          for (let c = minC; c <= maxC; c++) {
+            if (c < fields.length) nextRows[r] = { ...nextRows[r], [fields[c]]: '' };
+          }
+        }
+        return { ...prev, rows: nextRows };
       });
     } else {
       const currentFullList = JSON.parse(localStorage.getItem('ajin_invoices') || '[]');
@@ -587,7 +660,7 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
       
     }
     setSelection(null);
-  }, [selection, activeInvoice, takeSnapshot, currentUser.initials]);
+  }, [selection, activeInvoice, takeSnapshot, currentUser.initials, isEditingCompleted]);
 
   useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
@@ -659,6 +732,13 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
       const updated = [...formRows];
       updated.splice(idx + 1, 0, newRow);
       setFormRows(updated);
+    } else if (isEditingCompleted) {
+      setActiveInvoice(prev => {
+        if (!prev) return prev;
+        const updatedRows = [...prev.rows];
+        updatedRows.splice(idx + 1, 0, newRow);
+        return { ...prev, rows: updatedRows };
+      });
     } else {
       const currentFullList = JSON.parse(localStorage.getItem('ajin_invoices') || '[]');
       const updated = currentFullList.map((inv: InvoiceItem) => {
@@ -683,6 +763,8 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
     takeSnapshot();
     if (!activeInvoice) {
       setFormRows(prev => prev.filter((_, i) => i !== idx));
+    } else if (isEditingCompleted) {
+      setActiveInvoice(prev => prev ? { ...prev, rows: prev.rows.filter((_, i) => i !== idx) } : prev);
     } else {
       const currentFullList = JSON.parse(localStorage.getItem('ajin_invoices') || '[]');
       const updated = currentFullList.map((inv: InvoiceItem) => {
@@ -753,30 +835,213 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
     });
   };
 
-  const handleDeleteSavedRow = (rowId: string, index: number) => {
-    if (sub === InvoiceSubCategory.CREATE) return;
-    setModal({
-      type: 'DELETE_SAVED', id: rowId, index: index, message: isEn ? 'Do you want to modify this item row?' : '수정 하시겠습니까?',
-      onConfirm: () => {
-        takeSnapshot();
-        const currentFullList = JSON.parse(localStorage.getItem('ajin_invoices') || '[]');
-        const updated = currentFullList.map((inv: InvoiceItem) => {
-          if (inv.id === activeInvoice?.id) {
-            let updatedRows = inv.rows.map(row => row.id === rowId ? { ...row, isDeleted: true, modLog: { userId: currentUser.initials, timestamp: getCurrentAmPmTime(), type: 'DELETE' as const } } : row) as InvoiceRow[];
-            const newRow = { id: `NEW-${Math.random().toString(36).substr(2, 9)}`, model: '', drawingNo: '', itemName: '', qty: '', qtyExtra: '', completionExtra: '', completionStatus: '', remarks: '' };
-            updatedRows.splice(index + 1, 0, newRow);
-            return { ...inv, rows: updatedRows } as InvoiceItem;
-          }
-          return inv;
+  const handleStartEditCompleted = () => {
+    if (!activeInvoice || activeInvoice.isTemporary) return;
+    const snapshot: InvoiceItem = JSON.parse(JSON.stringify(activeInvoice));
+    setEditOriginalInvoice(snapshot);
+    setFormDate(activeInvoice.date || '');
+    setFormRecipient(activeInvoice.recipient || 'SEOUL');
+    setFormCargo(activeInvoice.cargoInfo || '');
+    setFormWeight(activeInvoice.weight || '');
+    setFormBoxQty(activeInvoice.boxQty || '');
+    setMerges(activeInvoice.merges || {});
+    setAligns(activeInvoice.aligns || {});
+    setBorders(activeInvoice.borders || {});
+    setUndoStack([]);
+    setSelection(null);
+    setIsEditingCompleted(true);
+  };
+
+  const handleCancelEditCompleted = () => {
+    if (editOriginalInvoice) {
+      setActiveInvoice(editOriginalInvoice);
+      setFormDate(editOriginalInvoice.date || '');
+      setFormRecipient(editOriginalInvoice.recipient || 'SEOUL');
+      setFormCargo(editOriginalInvoice.cargoInfo || '');
+      setFormWeight(editOriginalInvoice.weight || '');
+      setFormBoxQty(editOriginalInvoice.boxQty || '');
+      setMerges(editOriginalInvoice.merges || {});
+      setAligns(editOriginalInvoice.aligns || {});
+      setBorders(editOriginalInvoice.borders || {});
+    }
+    setIsEditingCompleted(false);
+    setEditOriginalInvoice(null);
+    setUndoStack([]);
+    setSelection(null);
+  };
+
+  const handleSaveEditCompleted = () => {
+    if (!activeInvoice || !editOriginalInvoice) return;
+    const validRows = activeInvoice.rows.filter(r => !r.isDeleted && (r.model?.trim() || r.itemName?.trim()));
+    if (validRows.length === 0) {
+      setModal({ type: 'ALERT', message: isEn ? 'No item entries found.' : '입력된 내용이 없습니다.' });
+      return;
+    }
+
+    const nowIso = getCurrentAmPmTime();
+    const changes: InvoiceEditChange[] = [];
+
+    // 1. Compare header fields
+    const headerDefs: { key: 'date' | 'cargoInfo' | 'recipient' | 'weight' | 'boxQty'; val: string; orig: string; ko: string; en: string }[] = [
+      { key: 'date', val: formDate, orig: editOriginalInvoice.date || '', ko: '날짜', en: 'Date' },
+      { key: 'cargoInfo', val: formCargo, orig: editOriginalInvoice.cargoInfo || '', ko: '화물발송', en: 'Cargo' },
+      { key: 'recipient', val: formRecipient, orig: editOriginalInvoice.recipient || '', ko: '수신처', en: 'Recipient' },
+      { key: 'weight', val: formWeight, orig: editOriginalInvoice.weight || '', ko: '무게(KG)', en: 'Weight (KG)' },
+      { key: 'boxQty', val: formBoxQty, orig: editOriginalInvoice.boxQty || '', ko: '수량(BOX)', en: 'Box Qty' },
+    ];
+    const nextChangedHeaderFields = new Set<string>(editOriginalInvoice.changedHeaderFields || []);
+    const nextPrevHeaderValues: Record<string, string> = { ...(editOriginalInvoice.prevHeaderValues || {}) };
+    const formatHeaderVal = (k: string, v: string) => (k === 'recipient' ? getLocationLabel(v) : v);
+
+    headerDefs.forEach(h => {
+      if (String(h.val || '').trim() !== String(h.orig || '').trim()) {
+        nextChangedHeaderFields.add(h.key);
+        nextPrevHeaderValues[h.key] = formatHeaderVal(h.key, String(h.orig || ''));
+        changes.push({
+          target: isEn ? 'Header' : '기본정보',
+          field: isEn ? h.en : h.ko,
+          before: formatHeaderVal(h.key, String(h.orig || '')),
+          after: formatHeaderVal(h.key, String(h.val || '')),
         });
-        localStorage.setItem('ajin_invoices', JSON.stringify(updated));
-        setInvoices(updated);
-        const currentActive = updated.find((i: InvoiceItem) => i.id === activeInvoice?.id);
-        if (currentActive) setActiveInvoice(currentActive);
-        
-        setModal(null);
       }
     });
+
+    // 2. Compare table rows
+    const rowFieldDefs: { key: keyof InvoiceRow; ko: string; en: string }[] = [
+      { key: 'model', ko: '기종', en: 'Model' },
+      { key: 'drawingNo', ko: '도번', en: 'Drawing No.' },
+      { key: 'itemName', ko: '품목', en: 'Item Name' },
+      { key: 'qty', ko: '수량', en: 'Qty' },
+      { key: 'qtyExtra', ko: '수량(비고)', en: 'Qty Extra' },
+      { key: 'completionExtra', ko: '완료(보조)', en: 'Comp Extra' },
+      { key: 'completionStatus', ko: '완료', en: 'Completion' },
+      { key: 'remarks', ko: '비고', en: 'Remarks' },
+    ];
+
+    const updatedRows: InvoiceRow[] = activeInvoice.rows.map((row, idx) => {
+      const origRow = editOriginalInvoice.rows.find(r => r.id === row.id);
+      const nextChanged = new Set<string>(row.changedFields || []);
+      const nextPrev: Record<string, string> = { ...(row.prevValues || {}) };
+      let rowEditedNow = false;
+      const rowTargetLabel = `${row.model || origRow?.model || ''} ${row.itemName || origRow?.itemName || ''}`.trim() || (isEn ? `Row ${idx + 1}` : `${idx + 1}행`);
+
+      if (!origRow) {
+        const addedSummaryParts: string[] = [];
+        rowFieldDefs.forEach(f => {
+          const curStr = String((row as any)[f.key] || '').trim();
+          if (curStr !== '') {
+            nextChanged.add(f.key as string);
+            nextPrev[f.key as string] = '';
+            rowEditedNow = true;
+            addedSummaryParts.push(`${isEn ? f.en : f.ko}: ${curStr}`);
+          }
+        });
+        if (rowEditedNow) {
+          changes.push({
+            target: rowTargetLabel,
+            field: isEn ? 'Added Row' : '행 추가',
+            before: '',
+            after: addedSummaryParts.join(', '),
+          });
+        }
+      } else {
+        rowFieldDefs.forEach(f => {
+          const curVal = String((row as any)[f.key] || '');
+          const origVal = String((origRow as any)[f.key] || '');
+          if (curVal.trim() !== origVal.trim()) {
+            nextChanged.add(f.key as string);
+            nextPrev[f.key as string] = origVal;
+            rowEditedNow = true;
+            changes.push({
+              target: rowTargetLabel,
+              field: isEn ? f.en : f.ko,
+              before: origVal,
+              after: curVal,
+            });
+          }
+        });
+      }
+
+      if (!rowEditedNow) return row;
+      return {
+        ...row,
+        changedFields: Array.from(nextChanged),
+        prevValues: nextPrev,
+        modLog: { userId: currentUser.initials, timestamp: nowIso, type: 'EDIT' as const },
+      };
+    });
+
+    // 3. Detect deleted rows
+    editOriginalInvoice.rows.forEach((origRow, idx) => {
+      const stillExists = activeInvoice.rows.some(r => r.id === origRow.id);
+      if (!stillExists) {
+        const hadContent = rowFieldDefs.some(f => String((origRow as any)[f.key] || '').trim() !== '');
+        if (hadContent) {
+          const delSummary = rowFieldDefs
+            .map(f => {
+              const v = String((origRow as any)[f.key] || '').trim();
+              return v ? `${isEn ? f.en : f.ko}: ${v}` : '';
+            })
+            .filter(Boolean)
+            .join(', ');
+          changes.push({
+            target: `${origRow.model || ''} ${origRow.itemName || ''}`.trim() || (isEn ? `Row ${idx + 1}` : `${idx + 1}행`),
+            field: isEn ? 'Deleted Row' : '행 삭제',
+            before: delSummary,
+            after: isEn ? '(Deleted)' : '(삭제됨)',
+          });
+        }
+      }
+    });
+
+    const layoutChanged =
+      JSON.stringify(merges) !== JSON.stringify(editOriginalInvoice.merges || {}) ||
+      JSON.stringify(aligns) !== JSON.stringify(editOriginalInvoice.aligns || {}) ||
+      JSON.stringify(borders) !== JSON.stringify(editOriginalInvoice.borders || {});
+
+    if (changes.length === 0 && !layoutChanged) {
+      setIsEditingCompleted(false);
+      setEditOriginalInvoice(null);
+      setUndoStack([]);
+      setSelection(null);
+      return;
+    }
+
+    const firstRow = validRows[0];
+    const newTitle = `${firstRow.model} ${firstRow.itemName}`.trim() || activeInvoice.title || '무제 송장';
+    const nextHistory: InvoiceEditHistoryEntry[] = [
+      ...(editOriginalInvoice.editHistory || []),
+      ...(changes.length > 0 ? [{ userId: currentUser.initials, timestamp: nowIso, changes }] : []),
+    ];
+
+    const updatedDoc: InvoiceItem = {
+      ...activeInvoice,
+      title: newTitle,
+      date: formDate,
+      recipient: formRecipient,
+      cargoInfo: formCargo,
+      weight: formWeight,
+      boxQty: formBoxQty,
+      rows: updatedRows,
+      merges,
+      aligns,
+      borders,
+      changedHeaderFields: Array.from(nextChangedHeaderFields),
+      prevHeaderValues: nextPrevHeaderValues,
+      lastModifiedBy: currentUser.initials,
+      lastModifiedAt: nowIso,
+      editHistory: nextHistory,
+    };
+
+    const currentFullList = JSON.parse(localStorage.getItem('ajin_invoices') || '[]');
+    const updatedList = currentFullList.map((inv: InvoiceItem) => inv.id === updatedDoc.id ? updatedDoc : inv);
+    saveInvoices(updatedList, updatedDoc);
+    setActiveInvoice(updatedDoc);
+    setIsEditingCompleted(false);
+    setEditOriginalInvoice(null);
+    setUndoStack([]);
+    setSelection(null);
+    setModal({ type: 'ALERT', message: isEn ? 'Invoice modifications have been saved.' : '송장 수정이 완료되었습니다.' });
   };
 
   const handleCreateSubmit = (isTemp: boolean = false) => {
@@ -864,16 +1129,91 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
   const renderInvoiceForm = (isReadOnly: boolean = false, data?: InvoiceItem) => {
     const rows = isReadOnly ? (data?.rows || []) : formRows;
     const isTempDoc = data?.isTemporary;
-    const recipient = (isReadOnly && !isTempDoc) ? data?.recipient : formRecipient;
-    const date = (isReadOnly && !isTempDoc) ? data?.date : formDate;
-    const cargo = (isReadOnly && !isTempDoc) ? data?.cargoInfo : formCargo;
-    const weight = (isReadOnly && !isTempDoc) ? data?.weight : formWeight;
-    const boxQty = (isReadOnly && !isTempDoc) ? data?.boxQty : formBoxQty;
+    const isEditable = !isReadOnly || !!isTempDoc || isEditingCompleted;
+    const recipient = isEditable ? formRecipient : data?.recipient;
+    const date = isEditable ? formDate : data?.date;
+    const cargo = isEditable ? formCargo : data?.cargoInfo;
+    const weight = isEditable ? formWeight : data?.weight;
+    const boxQty = isEditable ? formBoxQty : data?.boxQty;
     const currentMerges = isReadOnly ? (data?.merges || {}) : merges;
     const currentAligns = isReadOnly ? (data?.aligns || {}) : aligns;
     const currentBorders = isReadOnly ? (data?.borders || {}) : borders;
     const stamps = data?.stamps;
-    const canUseCellTools = !isReadOnly || !!isTempDoc || !stamps?.final;
+    const canUseCellTools = !isReadOnly || !!isTempDoc || isEditingCompleted || !stamps?.final;
+
+    const getHeaderChangeInfo = (hKey: 'date' | 'cargoInfo' | 'recipient' | 'weight' | 'boxQty', currentRawVal: any) => {
+      let isChanged = !!data?.changedHeaderFields?.includes(hKey);
+      let prevVal: string | undefined = data?.prevHeaderValues?.[hKey];
+      if (isEditingCompleted && editOriginalInvoice) {
+        const origRawVal = (editOriginalInvoice as any)[hKey] || '';
+        if (String(currentRawVal || '').trim() !== String(origRawVal || '').trim()) {
+          isChanged = true;
+          prevVal = hKey === 'recipient' ? getLocationLabel(String(origRawVal || '')) : String(origRawVal || '');
+        }
+      }
+      return { isChanged, prevVal };
+    };
+
+    const dateChange = getHeaderChangeInfo('date', formDate);
+    const cargoChange = getHeaderChangeInfo('cargoInfo', formCargo);
+    const recipientChange = getHeaderChangeInfo('recipient', formRecipient);
+    const weightChange = getHeaderChangeInfo('weight', formWeight);
+    const boxQtyChange = getHeaderChangeInfo('boxQty', formBoxQty);
+
+    const renderHeaderTooltip = (info: { isChanged: boolean; prevVal?: string }) => {
+      if (!info.isChanged || info.prevVal === undefined) return null;
+      return (
+        <div className="absolute left-0 bottom-full mb-1 hidden group-hover/hcell:flex flex-col gap-0.5 bg-slate-900 text-white text-[10px] py-1 px-2.5 rounded-lg shadow-xl z-40 pointer-events-none whitespace-nowrap text-left border border-slate-700 no-print">
+          <div className="text-[9px] text-slate-200">
+            {isEn ? 'Before:' : '수정 전:'}{' '}
+            <span className="text-rose-300 line-through">
+              {info.prevVal !== '' ? info.prevVal : (isEn ? '(empty)' : '(공란)')}
+            </span>
+          </div>
+        </div>
+      );
+    };
+
+    const getRowCellChangeInfo = (row: InvoiceRow, field: keyof InvoiceRow) => {
+      const fStr = field as string;
+      let isChanged = !!row.changedFields?.includes(fStr);
+      let prevVal: string | undefined = row.prevValues?.[fStr];
+      if (isEditingCompleted && editOriginalInvoice) {
+        const origRow = editOriginalInvoice.rows.find(r => r.id === row.id);
+        const curStr = String((row as any)[field] || '').trim();
+        if (origRow) {
+          const origStr = String((origRow as any)[field] || '').trim();
+          if (curStr !== origStr) {
+            isChanged = true;
+            prevVal = String((origRow as any)[field] || '');
+          }
+        } else if (curStr !== '') {
+          isChanged = true;
+          prevVal = '';
+        }
+      }
+      return { isChanged, prevVal, modLog: row.modLog };
+    };
+
+    const renderCellHoverTooltip = (info: { isChanged: boolean; prevVal?: string; modLog?: InvoiceRow['modLog'] }, isRowDeleted?: boolean) => {
+      if (!info.isChanged || isRowDeleted || info.prevVal === undefined) return null;
+      return (
+        <div className="absolute left-1/2 bottom-full -translate-x-1/2 mb-1 hidden group-hover/cell:flex flex-col gap-0.5 bg-slate-900 text-white text-[10px] py-1.5 px-2.5 rounded-lg shadow-xl z-40 pointer-events-none whitespace-nowrap text-left border border-slate-700 no-print">
+          {info.modLog && (
+            <div className="flex items-center justify-between gap-2 border-b border-slate-700 pb-0.5 font-bold text-amber-300 text-[9px]">
+              <span>{isEn ? `Modified: ${info.modLog.userId}` : `수정: ${info.modLog.userId}`}</span>
+              <span className="text-slate-400 font-normal">{formatCompletionDate(info.modLog.timestamp, isVietnam)}</span>
+            </div>
+          )}
+          <div className="text-[9px] text-slate-200">
+            {isEn ? 'Before:' : '수정 전:'}{' '}
+            <span className="text-rose-300 line-through">
+              {info.prevVal !== '' ? info.prevVal : (isEn ? '(empty)' : '(공란)')}
+            </span>
+          </div>
+        </div>
+      );
+    };
 
     return (
       <div className={`bg-white border-[1px] border-slate-300 shadow-2xl mx-auto p-4 md:p-12 min-h-[297mm] w-full max-w-[1400px] text-slate-800 font-gulim relative document-print-content text-left overflow-x-auto`}>
@@ -888,21 +1228,23 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
           </div>
 
           <div className="grid grid-cols-2 gap-x-8 md:gap-x-12 gap-y-2 mb-6 text-xs md:text-sm">
-            <div className="flex border-b border-slate-900 pb-1 items-center">
+            <div className="flex border-b border-slate-900 pb-1 items-center relative group/hcell">
               <span className="w-16 font-bold">날짜</span>
-              {isReadOnly && !isTempDoc ? <span>{date}</span> : <input type="text" value={date} onChange={(e) => { takeSnapshot(); setFormDate(e.target.value); }} className="flex-1 bg-transparent outline-none"/>}
+              {!isEditable ? <span className={dateChange.isChanged ? 'text-red-600 font-bold' : ''}>{date}</span> : <input type="text" value={date} onChange={(e) => { takeSnapshot(); setFormDate(e.target.value); }} className={`flex-1 bg-transparent outline-none ${dateChange.isChanged ? 'text-red-600 font-bold' : ''}`}/>}
+              {renderHeaderTooltip(dateChange)}
             </div>
-            <div className="flex flex-col border-b border-slate-900 pb-1">
+            <div className="flex flex-col border-b border-slate-900 pb-1 relative group/hcell">
               <div className="flex items-center gap-2">
                 <span className="w-16 font-bold whitespace-nowrap">화물발송</span>
-                {isReadOnly && !isTempDoc ? <span>{cargo}</span> : (
+                {!isEditable ? <span className={cargoChange.isChanged ? 'text-red-600 font-bold' : ''}>{cargo}</span> : (
                   <div className="flex flex-1 items-center gap-2">
                     <select className="bg-slate-50 border rounded px-1 py-0.5 text-[10px] md:text-xs outline-none w-16 md:w-auto" onChange={(e) => { takeSnapshot(); setFormCargo(e.target.value); }} value={cargoOptions.includes(formCargo) ? formCargo : ''}><option value="">직접</option>{cargoOptions.map(opt => <option key={opt} value={opt}>{opt}</option>)}</select>
-                    <input type="text" value={formCargo} onChange={(e) => { takeSnapshot(); setFormCargo(e.target.value); }} onFocus={takeSnapshot} placeholder="정보 입력" className="flex-1 bg-transparent outline-none border-l border-slate-200 pl-2 min-w-0"/>
+                    <input type="text" value={formCargo} onChange={(e) => { takeSnapshot(); setFormCargo(e.target.value); }} onFocus={takeSnapshot} placeholder="정보 입력" className={`flex-1 bg-transparent outline-none border-l border-slate-200 pl-2 min-w-0 ${cargoChange.isChanged ? 'text-red-600 font-bold' : ''}`}/>
                   </div>
                 )}
               </div>
-              {isReadOnly && !isTempDoc && !stamps?.final && (
+              {renderHeaderTooltip(cargoChange)}
+              {isReadOnly && !isTempDoc && !isEditingCompleted && !stamps?.final && (
                 <div className="mt-2 no-print">
                   <button 
                     onClick={handleAllQtyConfirm}
@@ -914,11 +1256,12 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
                 </div>
               )}
             </div>
-            <div className="flex border-b border-slate-900 pb-1 items-center">
+            <div className="flex border-b border-slate-900 pb-1 items-center relative group/hcell">
               <span className="w-16 font-bold">수신처</span>
-              {isReadOnly && !isTempDoc ? <span className="font-bold text-blue-700">{recipient === 'SEOUL' ? '서울' : recipient === 'DAECHEON' ? '대천' : '베트남'}</span> : (
-                <div className="flex gap-2 md:gap-4 overflow-x-auto">{['SEOUL', 'DAECHEON', 'VIETNAM'].map(loc => (<label key={loc} className="flex items-center gap-1 cursor-pointer text-[10px] md:text-xs whitespace-nowrap"><input type="radio" checked={formRecipient === loc} onChange={() => { takeSnapshot(); setFormRecipient(loc as any); }}/>{loc === 'SEOUL' ? '서울' : loc === 'DAECHEON' ? '대천' : '베트남'}</label>))}</div>
+              {!isEditable ? <span className={`font-bold ${recipientChange.isChanged ? 'text-red-600' : 'text-blue-700'}`}>{recipient === 'SEOUL' ? '서울' : recipient === 'DAECHEON' ? '대천' : '베트남'}</span> : (
+                <div className={`flex gap-2 md:gap-4 overflow-x-auto ${recipientChange.isChanged ? 'text-red-600 font-bold' : ''}`}>{['SEOUL', 'DAECHEON', 'VIETNAM'].map(loc => (<label key={loc} className="flex items-center gap-1 cursor-pointer text-[10px] md:text-xs whitespace-nowrap"><input type="radio" checked={formRecipient === loc} onChange={() => { takeSnapshot(); setFormRecipient(loc as any); }}/>{loc === 'SEOUL' ? '서울' : loc === 'DAECHEON' ? '대천' : '베트남'}</label>))}</div>
               )}
+              {renderHeaderTooltip(recipientChange)}
             </div>
           </div>
 
@@ -941,6 +1284,15 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
                   { f: 'qty_group', c: 3 }, { f: 'completion_group', c: 5 },
                   { f: 'remarks', c: 7 }
                 ];
+
+                const modelInfo = getRowCellChangeInfo(row, 'model');
+                const drawingNoInfo = getRowCellChangeInfo(row, 'drawingNo');
+                const itemNameInfo = getRowCellChangeInfo(row, 'itemName');
+                const qtyInfo = getRowCellChangeInfo(row, 'qty');
+                const qtyExtraInfo = getRowCellChangeInfo(row, 'qtyExtra');
+                const compExtraInfo = getRowCellChangeInfo(row, 'completionExtra');
+                const compStatusInfo = getRowCellChangeInfo(row, 'completionStatus');
+                const remarksInfo = getRowCellChangeInfo(row, 'remarks');
                 
                 return (
                   <tr key={row.id} className={row.isDeleted ? 'bg-red-50' : ''}>
@@ -954,9 +1306,16 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
 
                       const isSelected = isCellSelected(idx, cell.c);
                       const isRowEditableInLockedDoc = row.id && typeof row.id === 'string' && row.id.startsWith('NEW-');
-                      const finalDisabled = row.isDeleted || !!row.qtyConfirm || (isReadOnly && !isRowEditableInLockedDoc && !isTempDoc);
+                      const finalDisabled = row.isDeleted || (!isEditable && (!!row.qtyConfirm || (isReadOnly && !isRowEditableInLockedDoc)));
                       const textAlign = currentAligns[`${idx}-${cell.c}`] || 'left';
                       const borderStyles = getCellBorderStyle(idx, cell.c, currentBorders);
+
+                      const singleTooltip =
+                        cell.f === 'model' ? renderCellHoverTooltip(modelInfo, row.isDeleted)
+                        : cell.f === 'drawingNo' ? renderCellHoverTooltip(drawingNoInfo, row.isDeleted)
+                        : cell.f === 'itemName' ? renderCellHoverTooltip(itemNameInfo, row.isDeleted)
+                        : cell.f === 'remarks' ? renderCellHoverTooltip(remarksInfo, row.isDeleted)
+                        : null;
 
                       return (
                         <td 
@@ -966,35 +1325,49 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
                           onMouseDown={() => canUseCellTools && handleCellMouseDown(idx, cell.c)}
                           onMouseEnter={() => canUseCellTools && handleCellMouseEnter(idx, cell.c)}
                           style={{ ...borderStyles }}
-                          className={`border border-slate-900 p-0 relative transition-all ${isSelected && canUseCellTools ? 'bg-blue-100 ring-1 ring-blue-400 z-10' : ''}`}
+                          className={`border border-slate-900 p-0 relative group/cell transition-all ${isSelected && canUseCellTools ? 'bg-blue-100 ring-1 ring-blue-400 z-10' : ''}`}
                         >
-                          {cell.f === 'model' && <AutoExpandingTextarea value={row.model} dataRow={idx} dataCol={0} disabled={finalDisabled} onFocus={() => { takeSnapshot(); setSelection({ sR: idx, sC: 0, eR: idx, eC: 0 }); }} onChange={(e: any) => updateRowField(row.id, 'model', e.target.value)} onKeyDown={(e: any) => handleRowKeyDown(e, idx, 0)} onPaste={(e: any) => handlePaste(e, idx, 0)} style={{ textAlign }} className={row.isDeleted ? 'text-red-600 line-through' : ''}/>}
-                          {cell.f === 'drawingNo' && <AutoExpandingTextarea value={row.drawingNo} dataRow={idx} dataCol={1} disabled={finalDisabled} onFocus={() => { takeSnapshot(); setSelection({ sR: idx, sC: 1, eR: idx, eC: 1 }); }} onChange={(e: any) => updateRowField(row.id, 'drawingNo', e.target.value)} onKeyDown={(e: any) => handleRowKeyDown(e, idx, 1)} onPaste={(e: any) => handlePaste(e, idx, 1)} style={{ textAlign: 'center' }} className={`text-center ${row.isDeleted ? 'text-red-600 line-through' : ''}`}/>}
-                          {cell.f === 'itemName' && <AutoExpandingTextarea value={row.itemName} dataRow={idx} dataCol={2} disabled={finalDisabled} onFocus={() => { takeSnapshot(); setSelection({ sR: idx, sC: 2, eR: idx, eC: 2 }); }} onChange={(e: any) => updateRowField(row.id, 'itemName', e.target.value)} onKeyDown={(e: any) => handleRowKeyDown(e, idx, 2)} onPaste={(e: any) => handlePaste(e, idx, 2)} style={{ textAlign }} className={row.isDeleted ? 'text-red-600 line-through' : ''}/>}
+                          {singleTooltip}
+                          {cell.f === 'model' && <AutoExpandingTextarea value={row.model} dataRow={idx} dataCol={0} disabled={finalDisabled} onFocus={() => { takeSnapshot(); setSelection({ sR: idx, sC: 0, eR: idx, eC: 0 }); }} onChange={(e: any) => updateRowField(row.id, 'model', e.target.value)} onKeyDown={(e: any) => handleRowKeyDown(e, idx, 0)} onPaste={(e: any) => handlePaste(e, idx, 0)} style={{ textAlign }} className={`${row.isDeleted ? 'text-red-600 line-through' : ''} ${!row.isDeleted && modelInfo.isChanged ? 'text-red-600 font-bold' : ''}`}/>}
+                          {cell.f === 'drawingNo' && <AutoExpandingTextarea value={row.drawingNo} dataRow={idx} dataCol={1} disabled={finalDisabled} onFocus={() => { takeSnapshot(); setSelection({ sR: idx, sC: 1, eR: idx, eC: 1 }); }} onChange={(e: any) => updateRowField(row.id, 'drawingNo', e.target.value)} onKeyDown={(e: any) => handleRowKeyDown(e, idx, 1)} onPaste={(e: any) => handlePaste(e, idx, 1)} style={{ textAlign: 'center' }} className={`text-center ${row.isDeleted ? 'text-red-600 line-through' : ''} ${!row.isDeleted && drawingNoInfo.isChanged ? 'text-red-600 font-bold' : ''}`}/>}
+                          {cell.f === 'itemName' && <AutoExpandingTextarea value={row.itemName} dataRow={idx} dataCol={2} disabled={finalDisabled} onFocus={() => { takeSnapshot(); setSelection({ sR: idx, sC: 2, eR: idx, eC: 2 }); }} onChange={(e: any) => updateRowField(row.id, 'itemName', e.target.value)} onKeyDown={(e: any) => handleRowKeyDown(e, idx, 2)} onPaste={(e: any) => handlePaste(e, idx, 2)} style={{ textAlign }} className={`${row.isDeleted ? 'text-red-600 line-through' : ''} ${!row.isDeleted && itemNameInfo.isChanged ? 'text-red-600 font-bold' : ''}`}/>}
                           {cell.f === 'qty_group' && (
                             <div className="grid grid-cols-7 h-full min-h-[30px] items-center">
-                              <div className="col-span-5 h-full flex items-center border-r border-slate-300"><AutoExpandingTextarea value={row.qty} dataRow={idx} dataCol={3} disabled={finalDisabled} onFocus={() => { takeSnapshot(); setSelection({ sR: idx, sC: 3, eR: idx, eC: 3 }); }} onChange={(e: any) => updateRowField(row.id, 'qty', e.target.value)} onKeyDown={(e: any) => handleRowKeyDown(e, idx, 3)} onPaste={(e: any) => handlePaste(e, idx, 3)} className={`text-center ${row.isDeleted ? 'text-red-600 line-through' : ''}`}/></div>
-                              <div className="col-span-2 h-full flex items-center"><AutoExpandingTextarea value={row.qtyExtra} dataRow={idx} dataCol={4} disabled={finalDisabled} onFocus={() => { takeSnapshot(); setSelection({ sR: idx, sC: 4, eR: idx, eC: 4 }); }} onChange={(e: any) => updateRowField(row.id, 'qtyExtra', e.target.value)} onKeyDown={(e: any) => handleRowKeyDown(e, idx, 4)} onPaste={(e: any) => handlePaste(e, idx, 4)} className={`text-center ${row.isDeleted ? 'text-red-600 line-through' : ''}`}/></div>
+                              <div className="col-span-5 h-full flex items-center border-r border-slate-300 relative group/cell">
+                                {renderCellHoverTooltip(qtyInfo, row.isDeleted)}
+                                <AutoExpandingTextarea value={row.qty} dataRow={idx} dataCol={3} disabled={finalDisabled} onFocus={() => { takeSnapshot(); setSelection({ sR: idx, sC: 3, eR: idx, eC: 3 }); }} onChange={(e: any) => updateRowField(row.id, 'qty', e.target.value)} onKeyDown={(e: any) => handleRowKeyDown(e, idx, 3)} onPaste={(e: any) => handlePaste(e, idx, 3)} className={`text-center ${row.isDeleted ? 'text-red-600 line-through' : ''} ${!row.isDeleted && qtyInfo.isChanged ? 'text-red-600 font-bold' : ''}`}/>
+                              </div>
+                              <div className="col-span-2 h-full flex items-center relative group/cell">
+                                {renderCellHoverTooltip(qtyExtraInfo, row.isDeleted)}
+                                <AutoExpandingTextarea value={row.qtyExtra} dataRow={idx} dataCol={4} disabled={finalDisabled} onFocus={() => { takeSnapshot(); setSelection({ sR: idx, sC: 4, eR: idx, eC: 4 }); }} onChange={(e: any) => updateRowField(row.id, 'qtyExtra', e.target.value)} onKeyDown={(e: any) => handleRowKeyDown(e, idx, 4)} onPaste={(e: any) => handlePaste(e, idx, 4)} className={`text-center ${row.isDeleted ? 'text-red-600 line-through' : ''} ${!row.isDeleted && qtyExtraInfo.isChanged ? 'text-red-600 font-bold' : ''}`}/>
+                              </div>
                             </div>
                           )}
                           {cell.f === 'completion_group' && (
                             <div className="grid grid-cols-7 h-full min-h-[30px] items-center">
-                              <div className="col-span-2 h-full flex items-center border-r border-slate-300"><AutoExpandingTextarea value={row.completionExtra} dataRow={idx} dataCol={5} disabled={finalDisabled} onFocus={() => { takeSnapshot(); setSelection({ sR: idx, sC: 5, eR: idx, eC: 5 }); }} onChange={(e: any) => updateRowField(row.id, 'completionExtra', e.target.value)} onKeyDown={(e: any) => handleRowKeyDown(e, idx, 5)} onPaste={(e: any) => handlePaste(e, idx, 5)} className={`text-center ${row.isDeleted ? 'text-red-600 line-through' : ''}`}/></div>
-                              <div className="col-span-5 h-full flex items-center"><AutoExpandingTextarea value={row.completionStatus} dataRow={idx} dataCol={6} disabled={finalDisabled} onFocus={() => { takeSnapshot(); setSelection({ sR: idx, sC: 6, eR: idx, eC: 6 }); }} onChange={(e: any) => updateRowField(row.id, 'completionStatus', e.target.value)} onKeyDown={(e: any) => handleRowKeyDown(e, idx, 6)} onPaste={(e: any) => handlePaste(e, idx, 6)} className={`text-center ${row.isDeleted ? 'text-red-600 line-through' : ''}`}/></div>
+                              <div className="col-span-2 h-full flex items-center border-r border-slate-300 relative group/cell">
+                                {renderCellHoverTooltip(compExtraInfo, row.isDeleted)}
+                                <AutoExpandingTextarea value={row.completionExtra} dataRow={idx} dataCol={5} disabled={finalDisabled} onFocus={() => { takeSnapshot(); setSelection({ sR: idx, sC: 5, eR: idx, eC: 5 }); }} onChange={(e: any) => updateRowField(row.id, 'completionExtra', e.target.value)} onKeyDown={(e: any) => handleRowKeyDown(e, idx, 5)} onPaste={(e: any) => handlePaste(e, idx, 5)} className={`text-center ${row.isDeleted ? 'text-red-600 line-through' : ''} ${!row.isDeleted && compExtraInfo.isChanged ? 'text-red-600 font-bold' : ''}`}/>
+                              </div>
+                              <div className="col-span-5 h-full flex items-center relative group/cell">
+                                {renderCellHoverTooltip(compStatusInfo, row.isDeleted)}
+                                <AutoExpandingTextarea value={row.completionStatus} dataRow={idx} dataCol={6} disabled={finalDisabled} onFocus={() => { takeSnapshot(); setSelection({ sR: idx, sC: 6, eR: idx, eC: 6 }); }} onChange={(e: any) => updateRowField(row.id, 'completionStatus', e.target.value)} onKeyDown={(e: any) => handleRowKeyDown(e, idx, 6)} onPaste={(e: any) => handlePaste(e, idx, 6)} className={`text-center ${row.isDeleted ? 'text-red-600 line-through' : ''} ${!row.isDeleted && compStatusInfo.isChanged ? 'text-red-600 font-bold' : ''}`}/>
+                              </div>
                             </div>
                           )}
-                          {cell.f === 'remarks' && <AutoExpandingTextarea value={row.remarks} dataRow={idx} dataCol={7} disabled={finalDisabled} onFocus={() => { takeSnapshot(); setSelection({ sR: idx, sC: 7, eR: idx, eC: 7 }); }} onChange={(e: any) => updateRowField(row.id, 'remarks', e.target.value)} onKeyDown={(e: any) => handleRowKeyDown(e, idx, 7)} onPaste={(e: any) => handlePaste(e, idx, 7)} style={{ textAlign }} className={row.isDeleted ? 'text-red-600 line-through' : ''}/>}
+                          {cell.f === 'remarks' && <AutoExpandingTextarea value={row.remarks} dataRow={idx} dataCol={7} disabled={finalDisabled} onFocus={() => { takeSnapshot(); setSelection({ sR: idx, sC: 7, eR: idx, eC: 7 }); }} onChange={(e: any) => updateRowField(row.id, 'remarks', e.target.value)} onKeyDown={(e: any) => handleRowKeyDown(e, idx, 7)} onPaste={(e: any) => handlePaste(e, idx, 7)} style={{ textAlign }} className={`${row.isDeleted ? 'text-red-600 line-through' : ''} ${!row.isDeleted && remarksInfo.isChanged ? 'text-red-600 font-bold' : ''}`}/>}
                         </td>
                       );
                     })}
                     <td className="border border-slate-900 p-1 text-center no-print align-middle whitespace-nowrap">
-                      {isReadOnly && !isTempDoc ? (
+                      {!isEditable ? (
                         <div className="flex flex-col items-center gap-1">
-                          {(row.model || row.itemName) && !row.isDeleted && <button onClick={() => handleDeleteSavedRow(row.id, idx)} className="px-1.5 py-0.5 rounded text-[8px] md:text-[9px] font-bold bg-red-50 text-red-500 hover:bg-red-500 hover:text-white transition-all">{isEn ? 'Modify' : '수정'}</button>}
-                          {row.modLog && (
+                          {row.modLog ? (
                             <div className="text-[7px] md:text-[8px] text-slate-500 leading-tight font-sans">
-                              <span className="font-bold">{row.modLog.type === 'DELETE' ? 'DEL' : 'MOD'}:</span> {row.modLog.userId}<br/>{formatCompletionDate(row.modLog.timestamp, isVietnam)}
+                              <span className={`font-bold ${row.modLog.type === 'EDIT' ? 'text-red-600' : ''}`}>{row.modLog.type === 'DELETE' ? 'DEL' : 'MOD'}:</span> {row.modLog.userId}<br/>{formatCompletionDate(row.modLog.timestamp, isVietnam)}
                             </div>
+                          ) : (
+                            <span className="text-[9px] text-slate-300">-</span>
                           )}
                         </div>
                       ) : (
@@ -1013,16 +1386,53 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
           <div className="flex justify-end mt-4">
             <table className="border-collapse border border-slate-900 text-[10px] md:text-[11px] w-40 md:w-48">
               <tbody>
-                <tr><td className="border border-slate-900 p-1 bg-slate-50 font-bold w-16 md:w-20 text-center whitespace-nowrap">무게(KG)</td><td className="border border-slate-900 p-0">{isReadOnly && !isTempDoc ? <span className="px-2">{weight}</span> : <input type="text" value={weight} onChange={(e) => { takeSnapshot(); setFormWeight(e.target.value); }} onFocus={takeSnapshot} className="w-full bg-transparent outline-none p-1 text-center"/>}</td></tr>
-                <tr><td className="border border-slate-900 p-1 bg-slate-50 font-bold w-16 md:w-20 text-center whitespace-nowrap">수량(BOX)</td><td className="border border-slate-900 p-0">{isReadOnly && !isTempDoc ? <span className="px-2">{boxQty}</span> : <input type="text" value={boxQty} onChange={(e) => { takeSnapshot(); setFormBoxQty(formatNumberWithCommas(e.target.value)); }} onFocus={takeSnapshot} className="w-full bg-transparent outline-none p-1 text-center"/>}</td></tr>
+                <tr><td className="border border-slate-900 p-1 bg-slate-50 font-bold w-16 md:w-20 text-center whitespace-nowrap">무게(KG)</td><td className="border border-slate-900 p-0 relative group/hcell">{renderHeaderTooltip(weightChange)}{!isEditable ? <span className={`px-2 block text-center ${weightChange.isChanged ? 'text-red-600 font-bold' : ''}`}>{weight}</span> : <input type="text" value={weight} onChange={(e) => { takeSnapshot(); setFormWeight(e.target.value); }} onFocus={takeSnapshot} className={`w-full bg-transparent outline-none p-1 text-center ${weightChange.isChanged ? 'text-red-600 font-bold' : ''}`}/>}</td></tr>
+                <tr><td className="border border-slate-900 p-1 bg-slate-50 font-bold w-16 md:w-20 text-center whitespace-nowrap">수량(BOX)</td><td className="border border-slate-900 p-0 relative group/hcell">{renderHeaderTooltip(boxQtyChange)}{!isEditable ? <span className={`px-2 block text-center ${boxQtyChange.isChanged ? 'text-red-600 font-bold' : ''}`}>{boxQty}</span> : <input type="text" value={boxQty} onChange={(e) => { takeSnapshot(); setFormBoxQty(formatNumberWithCommas(e.target.value)); }} onFocus={takeSnapshot} className={`w-full bg-transparent outline-none p-1 text-center ${boxQtyChange.isChanged ? 'text-red-600 font-bold' : ''}`}/>}</td></tr>
               </tbody>
             </table>
           </div>
 
-          {stamps && (
+          {(stamps || data?.lastModifiedBy) && (
             <div className="mt-8 flex flex-wrap justify-end items-center gap-4 md:gap-6 text-[9px] md:text-[10px] no-print">
-              {stamps.writer && <div className="flex items-center gap-2"><span className="text-slate-400 font-bold uppercase">{isEn ? 'Writer:' : '작성:'}</span><span className="text-blue-600 font-black">{stamps.writer.userId}</span><span className="text-slate-400 whitespace-nowrap">{formatCompletionDate(stamps.writer.timestamp, isVietnam)}</span></div>}
-              {stamps.final && <div className="flex items-center gap-2 border-l border-slate-200 pl-4"><span className="text-slate-400 font-bold uppercase">{isEn ? 'Confirmed:' : '확인:'}</span><span className="text-emerald-600 font-black">{stamps.final.userId}</span><span className="text-slate-400 whitespace-nowrap">{formatCompletionDate(stamps.final.timestamp, isVietnam)}</span></div>}
+              {stamps?.writer && <div className="flex items-center gap-2"><span className="text-slate-400 font-bold uppercase">{isEn ? 'Writer:' : '작성:'}</span><span className="text-blue-600 font-black">{stamps.writer.userId}</span><span className="text-slate-400 whitespace-nowrap">{formatCompletionDate(stamps.writer.timestamp, isVietnam)}</span></div>}
+              {stamps?.final && <div className="flex items-center gap-2 border-l border-slate-200 pl-4"><span className="text-slate-400 font-bold uppercase">{isEn ? 'Confirmed:' : '확인:'}</span><span className="text-emerald-600 font-black">{stamps.final.userId}</span><span className="text-slate-400 whitespace-nowrap">{formatCompletionDate(stamps.final.timestamp, isVietnam)}</span></div>}
+              {data?.lastModifiedBy && <div className="flex items-center gap-2 border-l border-slate-200 pl-4"><span className="text-slate-400 font-bold uppercase">{isEn ? 'Modified:' : '수정:'}</span><span className="text-red-600 font-black">{data.lastModifiedBy}</span><span className="text-slate-400 whitespace-nowrap">{formatCompletionDate(data.lastModifiedAt || '', isVietnam)}</span></div>}
+            </div>
+          )}
+
+          {data?.editHistory && data.editHistory.length > 0 && (
+            <div className="mt-6 bg-slate-50 border border-slate-200 rounded-xl p-4 text-left no-print">
+              <div className="text-xs font-black text-slate-700 mb-3 flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-red-500"></span>
+                {isEn ? 'Revision History (Before → After)' : '수정 이력 (수정 전 → 수정 후)'}
+              </div>
+              <div className="space-y-2.5">
+                {[...data.editHistory].reverse().map((entry, eIdx) => {
+                  const revNo = data.editHistory!.length - eIdx;
+                  return (
+                    <div key={eIdx} className="bg-white border border-slate-200 rounded-lg p-3 text-xs">
+                      <div className="flex flex-wrap items-center gap-2 mb-2 pb-1.5 border-b border-slate-100">
+                        <span className="px-2 py-0.5 bg-red-50 text-red-600 rounded font-black text-[10px]">
+                          {isEn ? `Rev #${revNo}` : `${revNo}차 수정`}
+                        </span>
+                        <span className="font-black text-slate-800">{entry.userId}</span>
+                        <span className="text-[11px] text-slate-400">{formatCompletionDate(entry.timestamp, isVietnam)}</span>
+                      </div>
+                      <ul className="space-y-1">
+                        {entry.changes.map((c, cIdx) => (
+                          <li key={cIdx} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[11px]">
+                            <span className="font-bold text-slate-700">[{c.target}]</span>
+                            <span className="text-slate-500 font-semibold">{c.field}:</span>
+                            <span className="text-slate-400 line-through">{c.before !== '' ? c.before : (isEn ? '(empty)' : '(없음)')}</span>
+                            <span className="text-slate-400">→</span>
+                            <span className="text-red-600 font-bold">{c.after !== '' ? c.after : (isEn ? '(empty)' : '(없음)')}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           )}
 
@@ -1138,17 +1548,20 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
 
   if (activeInvoice) {
     const isDocCompleted = !!activeInvoice.stamps?.final;
+    const isTempDoc = !!activeInvoice.isTemporary;
     return (
       <div className="py-4 md:py-8 bg-slate-200 min-h-screen">
         <div className="max-w-[1400px] mx-auto mb-4 md:mb-6 flex flex-col md:flex-row justify-between items-center px-4 no-print gap-4">
-          <div className="flex gap-2">
-            <button onClick={() => setActiveInvoice(null)} className="bg-white px-4 md:px-6 py-2.5 md:py-3 rounded-xl font-bold shadow-lg hover:bg-slate-50 border border-slate-300 transition-all flex items-center gap-2 text-sm">{isEn ? '← Close' : '← 닫기'}</button>
-            {(isMaster || (activeInvoice.isTemporary && (activeInvoice.authorId || '').toUpperCase() === (currentUser?.initials || '').toUpperCase())) && (
+          <div className="flex flex-wrap gap-2">
+            <button onClick={() => { if (isEditingCompleted) handleCancelEditCompleted(); setActiveInvoice(null); }} className="bg-white px-4 md:px-6 py-2.5 md:py-3 rounded-xl font-bold shadow-lg hover:bg-slate-50 border border-slate-300 transition-all flex items-center gap-2 text-sm">{isEn ? '← Close' : '← 닫기'}</button>
+            {!isEditingCompleted && (isMaster || (isTempDoc && (activeInvoice.authorId || '').toUpperCase() === (currentUser?.initials || '').toUpperCase())) && (
               <button onClick={() => setModal({ type: 'DELETE_FILE', message: isEn ? 'Permanently delete this invoice file? (Cannot be undone)' : '해당 송장 파일을 영구 삭제하시겠습니까? (복구 불가)', onConfirm: () => handleFileDelete(activeInvoice.id) })} className="bg-red-50 text-red-600 px-4 md:px-6 py-2.5 md:py-3 rounded-xl font-bold shadow-lg hover:bg-red-600 hover:text-white transition-all flex items-center gap-2 text-sm">{isEn ? 'Delete' : '삭제'}</button>
             )}
-            <button onClick={handleUndo} disabled={undoStack.length === 0} className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-black text-xs shadow-xl transition-all ${undoStack.length > 0 ? 'bg-slate-700 text-white hover:bg-slate-900' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}`}>Undo ({undoStack.length})</button>
+            {(isTempDoc || isEditingCompleted) && (
+              <button onClick={handleUndo} disabled={undoStack.length === 0} className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-black text-xs shadow-xl transition-all ${undoStack.length > 0 ? 'bg-slate-700 text-white hover:bg-slate-900' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}`}>Undo ({undoStack.length})</button>
+            )}
           </div>
-          {selection && (activeInvoice.isTemporary || !isDocCompleted) && (
+          {selection && (isTempDoc || isEditingCompleted || !isDocCompleted) && (
             <div 
               style={{ transform: `translate(calc(-50% + ${toolPos.x}px), ${toolPos.y}px)` }}
               className="fixed bottom-10 left-1/2 z-[100] no-print bg-white/90 backdrop-blur shadow-2xl border border-slate-200 p-3 rounded-2xl flex items-center gap-3 animate-in slide-in-from-bottom-5"
@@ -1183,7 +1596,16 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
               <button onClick={() => setSelection(null)} className="p-1 text-slate-400 hover:text-slate-900 ml-2"><svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M6 18L18 6M6 6l12 12"/></svg></button>
             </div>
           )}
-          <div className="flex gap-2 md:gap-3 w-full md:w-auto">
+          <div className="flex flex-wrap gap-2 md:gap-3 w-full md:w-auto justify-end">
+            {!isTempDoc && !isEditingCompleted && (
+              <button onClick={handleStartEditCompleted} className="bg-amber-500 text-white px-4 md:px-6 py-2.5 md:py-3 rounded-xl font-black shadow-lg hover:bg-amber-600 flex items-center justify-center gap-2 transition-all text-sm">{isEn ? 'Edit' : '수정'}</button>
+            )}
+            {!isTempDoc && isEditingCompleted && (
+              <>
+                <button onClick={handleCancelEditCompleted} className="bg-white text-slate-700 border border-slate-300 px-4 md:px-6 py-2.5 md:py-3 rounded-xl font-bold shadow-lg hover:bg-slate-50 flex items-center justify-center gap-2 transition-all text-sm">{isEn ? 'Cancel' : '취소'}</button>
+                <button onClick={handleSaveEditCompleted} className="bg-emerald-600 text-white px-4 md:px-8 py-2.5 md:py-3 rounded-xl font-black shadow-lg hover:bg-emerald-700 flex items-center justify-center gap-2 transition-all text-sm">{isEn ? 'Save Changes' : '수정완료'}</button>
+              </>
+            )}
             <button onClick={handlePrint} className="flex-1 md:flex-none bg-blue-600 text-white px-4 md:px-8 py-2.5 md:py-3 rounded-xl font-black shadow-lg hover:bg-blue-700 flex items-center justify-center gap-2 transition-all text-sm">{isEn ? 'Save PDF / Print' : 'PDF 저장 / 인쇄'}</button>
           </div>
         </div>
@@ -1207,7 +1629,7 @@ const InvoiceView: React.FC<InvoiceViewProps> = ({ sub, currentUser, setView, da
           </div>
         </div>
         <div className="relative w-full md:max-w-md">
-          <input type="text" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder={isEn ? 'Search title or recipient...' : '제목 또는 수신처 검색...'} className="w-full px-6 py-3 rounded-full border border-slate-200 focus:ring-2 focus:ring-indigo-500 outline-none text-sm font-medium bg-white shadow-sm pr-12"/>
+          <input type="text" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder={isEn ? 'Search title or item name...' : '제목 또는 품명 검색...'} className="w-full px-6 py-3 rounded-full border border-slate-200 focus:ring-2 focus:ring-indigo-500 outline-none text-sm font-medium bg-white shadow-sm pr-12"/>
           <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 absolute right-5 top-1/2 -translate-y-1/2 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
         </div>
       </div>

@@ -214,6 +214,7 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
         }
       };
       reader.readAsArrayBuffer(file);
+      event.target.value = '';
     }
   }, []);
 
@@ -1370,10 +1371,18 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
   const renderList = () => {
     const filteredItems = items
       .filter(item => {
-        const matchesSearch = (item.title || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-          (item.item || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-          (item.authorId || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-          (item.recipient || '').toLowerCase().includes(searchTerm.toLowerCase());
+        const term = searchTerm.toLowerCase().trim();
+        const isInboxRoomDirectory = sub === InjectionOrderSubCategory.INBOX && !selectedRoom;
+        const matchesSearch = !term ||
+          (item.title || '').toLowerCase().includes(term) ||
+          (item.item || '').toLowerCase().includes(term) ||
+          (item.authorId || '').toLowerCase().includes(term) ||
+          (isInboxRoomDirectory && (item.recipient || '').toLowerCase().includes(term)) ||
+          (Array.isArray(item.rows) && item.rows.some((r: any) =>
+            (r.itemName || '').toLowerCase().includes(term) ||
+            (r.partName || '').toLowerCase().includes(term) ||
+            (r.model || '').toLowerCase().includes(term)
+          ));
         
         if (sub === InjectionOrderSubCategory.INBOX && selectedRoom) {
           return matchesSearch && (item.recipient || 'Unknown') === selectedRoom;
@@ -1496,7 +1505,7 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
             <div className="relative w-full md:w-80">
               <input 
                 type="text"
-                placeholder={isEn ? 'Search title or recipient...' : '제목 또는 수신처 검색...'}
+                placeholder={isEn ? 'Search title or item name...' : '제목 또는 품명 검색...'}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="w-full pl-4 pr-10 py-2.5 bg-white border border-slate-200 rounded-full text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-sm"
@@ -1730,24 +1739,41 @@ const InjectionOrderView: React.FC<InjectionOrderViewProps> = ({ sub, currentUse
             <p className="text-sm text-slate-500 font-medium">{isEn ? 'Upload an Excel file to create and approve an injection order.' : '엑셀 파일을 업로드하여 발주서를 작성하고 승인합니다.'}</p>
           </div>
           <div className="flex items-center gap-3">
-            <button 
-              onClick={() => setShowInjectionTake(true)}
-              className="flex items-center px-5 py-2.5 bg-slate-800 text-white rounded-xl hover:bg-slate-900 transition-all shadow-lg shadow-slate-500/20 font-bold text-sm"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-2" viewBox="0 0 20 20" fill="currentColor">
-                <path d="M7 3a1 1 0 000 2h6a1 1 0 100-2H7zM4 7a1 1 0 011-1h10a1 1 0 110 2H5a1 1 0 01-1-1zM2 11a2 2 0 012-2h12a2 2 0 012 2v4a2 2 0 01-2 2H4a2 2 0 01-2-2v-4z" />
-              </svg>
-              {isEn ? 'Load Order' : '불러오기'}
-            </button>
-            <label className="flex items-center px-5 py-2.5 bg-blue-600 text-white rounded-xl cursor-pointer hover:bg-blue-700 transition-all shadow-lg shadow-blue-500/20 font-bold text-sm">
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-2" viewBox="0 0 20 20" fill="currentColor">
-                <path fillRule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zM6.293 6.707a1 1 0 010-1.414l3-3a1 1 0 011.414 0l3 3a1 1 0 01-1.414 1.414L11 5.414V13a1 1 0 11-2 0V5.414L7.707 6.707a1 1 0 01-1.414 0z" clipRule="evenodd" />
-              </svg>
-              {isEn ? 'Upload Excel' : '엑셀 업로드'}
-              <input type="file" accept=".xlsx, .xls" onChange={handleFileUpload} className="hidden" />
-            </label>
-            {excelData.length > 0 && (
+            {excelData.length === 0 ? (
               <>
+                <button 
+                  onClick={() => setShowInjectionTake(true)}
+                  className="flex items-center px-5 py-2.5 bg-slate-800 text-white rounded-xl hover:bg-slate-900 transition-all shadow-lg shadow-slate-500/20 font-bold text-sm"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-2" viewBox="0 0 20 20" fill="currentColor">
+                    <path d="M7 3a1 1 0 000 2h6a1 1 0 100-2H7zM4 7a1 1 0 011-1h10a1 1 0 110 2H5a1 1 0 01-1-1zM2 11a2 2 0 012-2h12a2 2 0 012 2v4a2 2 0 01-2 2H4a2 2 0 01-2-2v-4z" />
+                  </svg>
+                  {isEn ? 'Load Order' : '불러오기'}
+                </button>
+                <label className="flex items-center px-5 py-2.5 bg-blue-600 text-white rounded-xl cursor-pointer hover:bg-blue-700 transition-all shadow-lg shadow-blue-500/20 font-bold text-sm">
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-2" viewBox="0 0 20 20" fill="currentColor">
+                    <path fillRule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zM6.293 6.707a1 1 0 010-1.414l3-3a1 1 0 011.414 0l3 3a1 1 0 01-1.414 1.414L11 5.414V13a1 1 0 11-2 0V5.414L7.707 6.707a1 1 0 01-1.414 0z" clipRule="evenodd" />
+                  </svg>
+                  {isEn ? 'Upload Excel' : '엑셀 업로드'}
+                  <input type="file" accept=".xlsx, .xls" onChange={handleFileUpload} className="hidden" />
+                </label>
+              </>
+            ) : (
+              <>
+                <button
+                  onClick={() => {
+                    setExcelData([]);
+                    setHeaderInfoRows([]);
+                    setFooterText([]);
+                    setFileName('');
+                  }}
+                  className="px-5 py-2.5 bg-white border border-slate-300 text-slate-700 rounded-xl hover:bg-slate-100 transition-all font-bold text-sm flex items-center shadow-sm"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-2" viewBox="0 0 20 20" fill="currentColor">
+                    <path fillRule="evenodd" d="M9.707 16.707a1 1 0 01-1.414 0l-6-6a1 1 0 010-1.414l6-6a1 1 0 011.414 1.414L5.414 9H17a1 1 0 110 2H5.414l4.293 4.293a1 1 0 010 1.414z" clipRule="evenodd" />
+                  </svg>
+                  {isEn ? 'Back (Cancel)' : '닫기 (뒤로가기)'}
+                </button>
                 <button onClick={handleComplete} className="px-5 py-2.5 bg-emerald-600 text-white rounded-xl hover:bg-emerald-700 transition-all font-bold text-sm flex items-center shadow-lg shadow-emerald-500/20">
                   <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-2" viewBox="0 0 20 20" fill="currentColor">
                     <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />

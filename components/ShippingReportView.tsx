@@ -760,12 +760,20 @@ const ShippingReportView: React.FC<ShippingReportViewProps> = ({ sub, editId, cu
   const isCompleted = normalizeSub(formData.status || '') === normalizeSub(ShippingReportSubCategory.COMPLETED);
 
   const filteredItems = useMemo(() => {
+    const term = searchTerm.trim().toLowerCase();
     return items
-      .filter(i => 
-        i.model.toLowerCase().includes(searchTerm.toLowerCase()) || 
-        i.authorId.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (i.lastModifiedBy && i.lastModifiedBy.toLowerCase().includes(searchTerm.toLowerCase()))
-      )
+      .filter(i => {
+        if (!term) return true;
+        const matchesHeader =
+          (i.model || '').toLowerCase().includes(term) ||
+          (i.authorId || '').toLowerCase().includes(term) ||
+          (i.lastModifiedBy && i.lastModifiedBy.toLowerCase().includes(term));
+        const matchesRows = Array.isArray(i.rows) && i.rows.some(r =>
+          (r.itemName || '').toLowerCase().includes(term) ||
+          (r.itemNo || '').toLowerCase().includes(term)
+        );
+        return matchesHeader || matchesRows;
+      })
       .sort((a, b) => {
         const dateA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
         const dateB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
@@ -1094,7 +1102,7 @@ const ShippingReportView: React.FC<ShippingReportViewProps> = ({ sub, editId, cu
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
             <input 
               type="text"
-              placeholder={isEn ? 'Search title, author, modifier...' : '제목, 작성자, 수정자 검색...'}
+              placeholder={isEn ? 'Search model, item, author, modifier...' : '기종, 아이템, 작성자, 수정자 검색...'}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full pl-12 pr-6 py-4 bg-slate-50 border border-slate-200 rounded-2xl focus:ring-2 focus:ring-blue-500 focus:outline-none font-bold"
