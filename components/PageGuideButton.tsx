@@ -44,8 +44,8 @@ function getGuideContent(view: ViewState, isKo: boolean): GuideContent {
                 heading: '결재 대기 및 빠른 이동',
                 items: [
                   { label: '내 결재 대기 문서', desc: '로그인한 사용자 차례의 결재 대기 문서를 클릭하면 해당 결재 화면으로 바로 이동합니다.' },
-                  { label: '부서별 현황 카드', desc: '최근 문서 진행 상태를 한눈에 확인하며, 완료된 문서는 10일 후 보관함으로 자동 정리됩니다.' }
-                  
+                  { label: '부서별 현황 카드', desc: '최근 문서 진행 상태를 한눈에 확인하며, 완료된 문서는 10일 후 보관함으로 자동 정리됩니다.' },
+                  { label: '결재반송 문서', desc: '결재반송 문서는 재사용을 하지 않으면 7일후 자동으로 휴지통으로 이동되어 7일 후 삭제됩니다.' }
                 ]
               },
               {
@@ -64,8 +64,8 @@ function getGuideContent(view: ViewState, isKo: boolean): GuideContent {
                 heading: 'Pending Approvals & Navigation',
                 items: [
                   { label: 'My Pending Approvals', desc: 'Clicking a document pending the logged-in user approval redirects directly to the corresponding approval screen..' },
-                  { label: 'Status Summary Cards', desc: 'Monitor active documents by category. Completed documents auto-archive after 10 days.' }
-                  
+                  { label: 'Status Summary Cards', desc: 'Monitor active documents by category. Completed documents auto-archive after 10 days.' },
+                  { label: 'Rejected Documents', desc: 'Rejected documents that are not reused move to Trash automatically after 7 days and are permanently deleted 7 days later.' }
                 ]
               },
               {
@@ -89,6 +89,7 @@ function getGuideContent(view: ViewState, isKo: boolean): GuideContent {
                 heading: '표 행 편집 및 결재선 기능',
                 items: [
                   { label: '관리 (+/-)', desc: '우측 관리 열의 + 버튼은 바로 아래 행 추가, - 버튼은 해당 행을 삭제합니다.' },
+                  { label: '주문 주체', desc: '주문주체는 제품을 구매하는 쪽을 말하며, 사용처는 제품을 실 사용하는 쪽을 표현합니다.' },
                   { label: '서울 구매주체 PASS', desc: '구매주체를 [서울]로 선택하면 과장·법인장 결재란에 연한 PASS가 표시됩니다. 작성자 구분 없이 클릭할 때마다 진한 PASS(생략) ↔ 비활성이 반복 전환됩니다.' },
                   { label: '반송 건 수정', desc: '결재반송 문서는 수정 후 재요청할 수 있으며 변경된 셀이 구분 표시됩니다.' }
                 ]
@@ -111,6 +112,7 @@ function getGuideContent(view: ViewState, isKo: boolean): GuideContent {
                 heading: 'Row Controls & Seoul PASS Routing',
                 items: [
                   { label: 'Manage (+/-)', desc: 'Use + in the Manage column to insert a row below, or - to remove that row.' },
+                  { label: 'Order Entity & End User', desc: 'The Order Entity refers to the purchasing party, and the End User (Usage) indicates the party actually using the product.' },
                   { label: 'Seoul PASS Toggle', desc: 'When Location is Seoul, faint PASS marks appear on Manager and Plant Director boxes. Any drafter can click either box repeatedly to toggle active PASS (skip) on/off.' },
                   { label: 'Rejected Resubmission', desc: 'Edit returned orders and resubmit; modified fields are highlighted for reviewers.' }
                 ]
@@ -189,6 +191,7 @@ function getGuideContent(view: ViewState, isKo: boolean): GuideContent {
                   heading: '라벨 생성 및 MADE 자동 설정',
                   items: [
                     { label: '인보이스에서 불러오기 / + 직접 작성', desc: '국제인보이스 패킹리스트를 불러와 카톤별 라벨을 자동 생성하거나 직접 카톤을 추가할 수 있습니다.' },
+                    { label: '직접 입력과 출력', desc: '패킹 라벨을 직접 입력 후 출력하여 사용할 수 있습니다.' },
                     { label: '수신처별 MADE 자동 판별', desc: '불러온 국제인보이스의 수신(CONSIGNEE)이 AJINPRECISION이면 MADE VIETNAM, AJIN TRAIN VINA이면 MADE KOREA로 자동 설정됩니다.' }
                   ]
                 },
@@ -210,6 +213,7 @@ function getGuideContent(view: ViewState, isKo: boolean): GuideContent {
                   heading: 'Creating Labels & Auto MADE',
                   items: [
                     { label: 'Load from Invoice / + New', desc: 'Import cartons directly from an International Invoice Packing List or build labels manually.' },
+                    { label: 'Direct Input & Print', desc: 'You can enter packing label details manually and print them directly.' },
                     { label: 'Consignee-Based MADE', desc: 'When importing an invoice, Consignee AJINPRECISION sets MADE VIETNAM automatically, while AJIN TRAIN VINA sets MADE KOREA.' }
                   ]
                 },
@@ -235,7 +239,11 @@ function getGuideContent(view: ViewState, isKo: boolean): GuideContent {
                 items: [
                   { label: '문서 타입 및 통화', desc: '상단에서 COMMERCIAL / NON-COMMERCIAL / SAMPLE / PROFORMA 타입과 USD·EUR·KRW·JPY·VND 통화를 전환합니다.' },
                   { label: '보관함 관리 / 보관함에서 선택', desc: '자주 쓰는 Shipper(발송처)·Consignee(수신처)·Signature(서명)를 등록·수정해 두고 클릭 한 번으로 문서 헤더에 채웁니다.' },
-                  { label: '품목 추가 · 구분 추가 · 소계 추가', desc: '체크 또는 커서로 선택한 행 바로 아래에 [품목 추가], [구분(Header) 추가], [소계(Total) 추가]를 삽입합니다. 인보이스와 패킹리스트에 함께 반영됩니다.' }
+                  { label: '품목 추가 · 구분 추가 · 소계 추가', desc: '체크 또는 커서로 선택한 행 바로 아래에 [품목 추가], [구분(Header) 추가], [소계(Total) 추가]를 삽입합니다. 인보이스와 패킹리스트에 함께 반영됩니다.' },
+                  { label: '트래킹번호, 리마크 삭제', desc: '트래킹번호, 리마크 내용 칸을 화면의 우측 X 표로 제거 또는 삽입할 수 있습니다.' },
+                  { label: '글자 굵기', desc: '문서 입력란 우측의 "B" 를 클릭하면 해당 행의 글자를 굵게 표시합니다.' },
+                  { label: '수량 단위 선택', desc: '수량의 단위(PCS)를 클릭하면 다양한 단위를 표시할 수 있습니다.' },
+                  { label: '패킹리스트 포장 단위 선택', desc: '패킹리스트에서 포장단위 CNT와 PLT을 선택할 수 있습니다.' }
                 ]
               },
               {
@@ -258,7 +266,11 @@ function getGuideContent(view: ViewState, isKo: boolean): GuideContent {
                 items: [
                   { label: 'Type & Currency', desc: 'Switch between COMMERCIAL / NON-COMMERCIAL / SAMPLE / PROFORMA and USD, EUR, KRW, JPY, or VND at the top.' },
                   { label: 'Manage Vault / Select from Vault', desc: 'Save and reuse Shipper, Consignee, and Signature profiles to populate invoice headers in one click.' },
-                  { label: 'Add Item / Header / Subtotal', desc: 'Insert Item rows, section Header dividers, or Subtotal rows directly below the selected row across Invoice and Packing List.' }
+                  { label: 'Add Item / Header / Subtotal', desc: 'Insert Item rows, section Header dividers, or Subtotal rows directly below the selected row across Invoice and Packing List.' },
+                  { label: 'Remove/Insert Tracking No. & Remarks', desc: 'Remove or re-insert the Tracking No. and Remarks rows using the X button on the right side of the screen.' },
+                  { label: 'Bold Row Text', desc: 'Click the "B" button on the right side of a row input to toggle bold text for that row.' },
+                  { label: 'Select Quantity Unit', desc: 'Click the quantity unit (PCS) to choose from various available units.' },
+                  { label: 'Packing List Package Unit', desc: 'In the Packing List, switch the package unit between CNT and PLT.' }
                 ]
               },
               {
@@ -284,6 +296,8 @@ function getGuideContent(view: ViewState, isKo: boolean): GuideContent {
                 heading: '입력 및 사진 첨부',
                 items: [
                   { label: '사진 넣기 (업로드 / 붙여넣기)', desc: '이미지 셀의 [사진 넣기] 클릭으로 파일을 선택하거나, 이미지 영역 클릭 후 Ctrl+V로 캡처 이미지를 바로 붙여넣습니다.' },
+                  { label: '이미지 붙여넣기', desc: '이미지 크기를 제품에 맞게 캡쳐해서 붙여 넣어야 엑셀에서 크기에 맞게 볼수 있습니다.' },
+                  { label: '이미지 축소', desc: '붙여넣기한 이미지를 선택하여 부품크기에 맞게 이미지를 축소할 수 있습니다.' },
                   { label: '품번(Item No) 자동입력', desc: '품번을 3자리 이상 입력하면 기존 완료 출하보고서·사출데이터에서 품명·HS코드·사진·규격 정보를 자동으로 불러옵니다.' },
                   { label: '엑셀 붙여넣기 & 행 추가', desc: '표 셀에 엑셀 복사 내용을 붙여넣어 여러 행을 빠르게 입력할 수 있습니다.' }
                 ]
@@ -291,6 +305,7 @@ function getGuideContent(view: ViewState, isKo: boolean): GuideContent {
               {
                 heading: '수정이력 및 5일 알림',
                 items: [
+                  { label: '출하보고서 수정', desc: '완료된 출하보고서를 수정 후 저장할 수 있습니다.' },
                   { label: '완료 문서 변경이력', desc: '작성완료된 보고서를 수정 저장하면 어느 셀을 누가 언제 바꿨는지 변경이력(이전 값 포함)이 자동 기록됩니다.' },
                   { label: '5일 경과 임시저장 알림', desc: '임시저장 보고서가 5일 이상 경과하면 마지막 수정자에게 완료/유지/삭제 선택 팝업이 표시됩니다.' }
                 ]
@@ -305,6 +320,8 @@ function getGuideContent(view: ViewState, isKo: boolean): GuideContent {
                 heading: 'Data Entry & Photos',
                 items: [
                   { label: 'Insert Photo (Upload / Paste)', desc: 'Click the photo button in the Image cell to upload a file, or focus the cell and press Ctrl+V to paste a clipboard image.' },
+                  { label: 'Image Capture Size', desc: 'Capture and paste images sized proportionally to the product so they display accurately in Excel exports.' },
+                  { label: 'Resize Pasted Image', desc: 'Click a pasted image and adjust its scale to match the actual part size.' },
                   { label: 'Item No Auto-fill', desc: 'Entering 3+ characters in Item No auto-populates Item Name, HS Code, Size, and Image from prior completed reports and injection records.' },
                   { label: 'Excel Paste', desc: 'Paste multi-row tabular data directly into cells for fast batch entry.' }
                 ]
@@ -312,6 +329,7 @@ function getGuideContent(view: ViewState, isKo: boolean): GuideContent {
               {
                 heading: 'Revision Audit & 5-Day Alert',
                 items: [
+                  { label: 'Edit Completed Report', desc: 'You can edit and re-save completed shipping reports.' },
                   { label: 'Cell Revision Log', desc: 'Editing a completed report automatically logs per-cell previous values, editor initials, and timestamp.' },
                   { label: '5-Day Stale Draft Alert', desc: 'Drafts pending for 5+ days prompt the last editor to open, finalize, keep as draft, or delete.' }
                 ]
@@ -331,12 +349,14 @@ function getGuideContent(view: ViewState, isKo: boolean): GuideContent {
                 items: [
                   { label: '국내 메탈발주서(PO3) 도번 자동불러오기', desc: '국내 메탈발주서에서 도번을 입력하면 가장 최근 메탈발주서의 품명·규격·단가 3가지를 자동으로 불러옵니다.' },
                   { label: 'Alt + 클릭 첨부파일(도면)', desc: '품명 셀을 Alt + 클릭하면 파일관리함에 업로드된 PDF 도면 파일을 해당 행에 연결하거나 바로 미리볼 수 있습니다.' },
-                  { label: '수신처별 보관함 & 메모', desc: '결재완료된 발주서는 수신처별로 분류 보관되며, 작성자·마스터는 발주 후 변경사항 메모를 기록할 수 있습니다.' }
+                  { label: '수신처별 보관함 & 메모', desc: '결재완료된 발주서는 수신처별로 분류 보관되며, 작성자·마스터는 발주 후 변경사항 메모를 기록할 수 있습니다.' },
+                  { label: '보관된 문서 불러오기', desc: '수신함에 보관된 문서를 열람해서 복사하기로 문서를 불러와 편집할 수 있습니다.' }
                 ]
               },
               {
                 heading: '표 편집 및 단축키',
                 items: [
+                  { label: '금액란 입력방법', desc: '단가입력에 0을 기입하면 금액란에 직접 입력할 수 있습니다.' },
                   { label: '행 추가/삭제 · 열 숨김', desc: '우측 관리 열의 +/- 버튼으로 행을 추가·삭제하고, 굵게·정렬·병합(F4)·실선(외측/내측) 도구를 사용합니다.' },
                   { label: 'Del 키 동작', desc: '입력 칸 안에서는 커서 뒤 글자 1개씩 삭제되며, 여러 셀을 드래그 선택 후 Del을 누르면 일괄 비워집니다.' }
                 ]
@@ -352,12 +372,14 @@ function getGuideContent(view: ViewState, isKo: boolean): GuideContent {
                 items: [
                   { label: 'Domestic Metal PO (PO3) Auto-Fill', desc: 'Entering a Drawing No. in Domestic Metal PO automatically pulls the latest Item Name, Spec, and Unit Price from prior orders.' },
                   { label: 'Alt + Click File Attachment', desc: 'Hold Alt and click an Item cell to link or preview PDF drawings stored in File Management.' },
-                  { label: 'Vendor Archive & Memo', desc: 'Approved POs are grouped by vendor; authors and Master can record post-order change memos.' }
+                  { label: 'Vendor Archive & Memo', desc: 'Approved POs are grouped by vendor; authors and Master can record post-order change memos.' },
+                  { label: 'Load Archived Document', desc: 'Open a document stored in the Inbox and click Copy to load it for editing.' }
                 ]
               },
               {
                 heading: 'Table Tools & Shortcuts',
                 items: [
+                  { label: 'Manual Amount Input', desc: 'Enter 0 in Unit Price to unlock and type directly into the Amount field.' },
                   { label: 'Merge (F4) · Bold · Borders', desc: 'Drag cells to merge/unmerge, align, toggle bold, or apply Solid/Dashed borders to Outer or Inner edges.' },
                   { label: 'Del Key', desc: 'Removes one character forward inside a focused input; clears all cells when multiple cells are dragged.' }
                 ]
@@ -375,6 +397,10 @@ function getGuideContent(view: ViewState, isKo: boolean): GuideContent {
               {
                 heading: '주요 사용법',
                 items: [
+                  { label: '불러오기', desc: 'AJ사출발주에 저장된 내용을 업체별 불러올때 사용합니다.' },
+                  { label: '임시저장 편집', desc: '불러온 내용은 사출임시로 저장하여 편집 후 작성완료 할 수 있습니다.' },
+                  { label: '엑셀 업로드', desc: 'PC에서 폼에 맞게 작성하여 저장된 엑셀문서를 업로드하여 결재 요청합니다.' },
+                  { label: '원본 문서 편집', desc: '문서의 편집은 원본 엑셀문서에서 해야합니다.' },
                   { label: '작성 및 자동 계산', desc: '발주수량·단가 입력 시 금액이 자동 계산되며, + / - 버튼으로 품목 행을 추가·삭제합니다.' },
                   { label: 'Alt + 클릭 도면 연결', desc: '품명 셀에서 Alt + 클릭으로 파일관리 PDF 도면을 연결할 수 있습니다.' },
                   { label: '수신함 / 수신처별 분류', desc: '결재완료 후 AJ사출발주 및 사출 수신함에서 수신처별로 발주 내역을 조회·인쇄합니다.' }
@@ -389,6 +415,10 @@ function getGuideContent(view: ViewState, isKo: boolean): GuideContent {
               {
                 heading: 'Key Features',
                 items: [
+                  { label: 'Load Saved Orders', desc: 'Used to load orders saved in AJ Injection Orders grouped by vendor.' },
+                  { label: 'Edit in Temporary Drafts', desc: 'Loaded documents can be saved to Injection Drafts for editing before finalizing.' },
+                  { label: 'Excel Upload', desc: 'Upload an Excel document prepared in the standard format from your PC to request approval.' },
+                  { label: 'Edit Original Document', desc: 'Document edits should be made in the original Excel file.' },
                   { label: 'Drafting & Auto-Calc', desc: 'Totals compute automatically from order qty and unit price; use +/- to insert or remove rows.' },
                   { label: 'Alt + Click Drawing Link', desc: 'Hold Alt and click the item cell to link a PDF drawing from File Management.' },
                   { label: 'Inbox & Vendor Grouping', desc: 'Track and print approved injection orders grouped by vendor in AJ Injection Orders and Inbox.' }
@@ -443,6 +473,7 @@ function getGuideContent(view: ViewState, isKo: boolean): GuideContent {
                 heading: '첨부파일 및 셀 편집',
                 items: [
                   { label: 'Alt + 클릭 첨부 / 이미지 붙여넣기', desc: '품명·도번·규격 셀을 Alt + 클릭하면 PDF 도면을 연결하고, 이미지 칸에는 Ctrl+V로 사진을 붙여넣을 수 있습니다.' },
+                  { label: '금액란 입력방법', desc: '단가입력에 0을 기입하면 금액란에 직접 입력할 수 있습니다.' },
                   { label: '병합 · 실선(외측/내측)', desc: '셀 드래그 후 상단 셀 도구에서 병합/해제, 정렬, 굵기, 실선 외측·내측 테두리를 적용합니다.' }
                 ]
               }
@@ -457,6 +488,7 @@ function getGuideContent(view: ViewState, isKo: boolean): GuideContent {
                 items: [
                   { label: 'Khách hàng (Vendor Manager)', desc: 'Register and select customer names, addresses, Tax IDs, and phone numbers to auto-fill document headers.' },
                   { label: 'Thụ hưởng (Bank Manager)', desc: 'For VN Payment Requests, store and auto-fill Beneficiary, Account No., Bank, and Bank Address profiles.' },
+                  { label: 'VN Order', desc: 'While drafting, you can capture and paste images into the image slot.' },
                   { label: 'VN Drafts & Submission', desc: 'Save work-in-progress to VN Drafts and resume editing before submitting for approval.' }
                 ]
               },
@@ -464,6 +496,7 @@ function getGuideContent(view: ViewState, isKo: boolean): GuideContent {
                 heading: 'Attachments & Table Tools',
                 items: [
                   { label: 'Alt + Click File / Image Paste', desc: 'Alt + Click Item/Drawing/Spec cells to attach PDF files, or paste images directly into image slots.' },
+                  { label: 'Manual Amount Input', desc: 'Enter 0 in Unit Price to unlock and type directly into the Amount field.' },
                   { label: 'Merge & Borders (Outer/Inner)', desc: 'Drag cells to merge/unmerge, align, bold, or apply Outer/Inner borders.' }
                 ]
               }
