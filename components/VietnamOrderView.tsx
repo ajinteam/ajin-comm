@@ -337,6 +337,13 @@ const VietnamOrderView: React.FC<VietnamOrderViewProps> = ({ sub, currentUser, s
     } catch (e) { console.error('Undo failed', e); }
   };
 
+  const isZeroUnitPrice = (unitPrice: any): boolean => {
+    const cleaned = String(unitPrice ?? '').replace(/,/g, '').trim();
+    if (cleaned === '') return false;
+    const num = parseFloat(cleaned);
+    return !isNaN(num) && num === 0;
+  };
+
   const calculateAmount = (row: VietnamOrderRow) => {
     const q = parseFloat(String(row.qty).replace(/[,.]/g, '')) || 0;
     const u = parseFloat(String(row.unitPrice).replace(/[,.]/g, '')) || 0;
@@ -358,7 +365,14 @@ const VietnamOrderView: React.FC<VietnamOrderViewProps> = ({ sub, currentUser, s
   };
 
   const updateRowField = (id: string, field: keyof VietnamOrderRow, value: string) => {
-    setVRows(prev => prev.map(r => r.id === id ? { ...r, [field]: value } : r));
+    setVRows(prev => prev.map(r => {
+      if (r.id !== id) return r;
+      const updated = { ...r, [field]: value };
+      if (field === 'unitPrice' && String(value ?? '').replace(/,/g, '').trim() === '') {
+        updated.amount = '';
+      }
+      return updated;
+    }));
   };
 
   const handleInsertRow = (idx: number) => {
@@ -639,9 +653,9 @@ const VietnamOrderView: React.FC<VietnamOrderViewProps> = ({ sub, currentUser, s
               if (currentValidIdx < validCols.length) {
                 const targetColIdx = validCols[currentValidIdx];
                 const field = colToField[targetColIdx];
-                if (field && field !== 'amount') {
+                if (field && (field !== 'amount' || isZeroUnitPrice(newRows[rIdx]?.unitPrice))) {
                   const clean = pCell.trim();
-                  const valToSet = (field === 'qty' || field === 'unitPrice') ? clean.replace(/,/g, '') : clean;
+                  const valToSet = (field === 'qty' || field === 'unitPrice' || field === 'amount') ? clean.replace(/,/g, '') : clean;
                   newRows[rIdx] = { ...newRows[rIdx], [field]: valToSet };
                 }
               }
@@ -1375,7 +1389,7 @@ const VietnamOrderView: React.FC<VietnamOrderViewProps> = ({ sub, currentUser, s
           <div className="flex justify-between items-start mb-2 font-bold w-full header-section">
             <div className="flex flex-col flex-1 mt-0">
               <h2 className="text-xl font-black tracking-tight uppercase m-0 leading-tight">CÔNG TY TNHH AJIN TRAIN VINA</h2>
-              {isMetalDoc && <p className="text-[11px] font-bold text-black">LÔ 2 KCN BÌNH XUYÊN - XÃ BÌNH NGUYÊN - TỈNH PHÚ THỌ <br /> TEL: 070-4121-6200 / E-MAIL : phungthekhanh10011982@gmail.com </p>}
+              {isMetalDoc && <p className="text-[11px] font-bold text-black">LÔ 2 KCN BÌNH XUYÊN - XÃ BÌNH NGUYÊN - TỈNH PHÚ THỌ <br /> TEL: 070-4121-6200 </p>}
               <div className="mt-2">
                 {isReadOnly ? (
                     <h1 className="text-2xl font-black uppercase underline decoration-2 underline-offset-4">{isMetalDoc ? 'PURCHASE ORDER' : dTitle}</h1>
@@ -1655,13 +1669,30 @@ const VietnamOrderView: React.FC<VietnamOrderViewProps> = ({ sub, currentUser, s
                                                 </div>
                                             ) : (
                                                 cell.f === 'amount' ? (
-                                                    <div 
-                                                        className={`w-full text-right px-1 font-mono font-normal py-0.5 flex items-center justify-end min-h-[24px] ${isPayDoc ? 'text-[11px]' : ''}`}
-                                                        data-row={rIdx} data-col={cell.c} tabIndex={0}
-                                                        onFocus={() => setSelection({ sR: rIdx, sC: cell.c, eR: rIdx, eC: cell.c })}
-                                                    >
-                                                        {formatNumber(calculateAmount(row))}
-                                                    </div>
+                                                    isZeroUnitPrice(row.unitPrice) ? (
+                                                      <AutoExpandingTextarea
+                                                        value={formatNumber(row.amount)}
+                                                        dataRow={rIdx}
+                                                        dataCol={cell.c}
+                                                        onChange={(e: any) => {
+                                                          const val = e.target.value.replace(/,/g, '');
+                                                          updateRowField(row.id, 'amount', val);
+                                                        }}
+                                                        onFocus={() => { takeSnapshot(); setSelection({ sR: rIdx, sC: cell.c, eR: rIdx, eC: cell.c }); }}
+                                                        onKeyDown={(e: any) => handleRowKeyDown(e, rIdx, cell.c, isPayDoc ? 'PAYMENT' : (isMetalDoc ? 'METAL' : 'ORDER'))}
+                                                        onPaste={(e: any) => handlePaste(e, rIdx, cell.c, isPayDoc ? 'PAYMENT' : (isMetalDoc ? 'METAL' : 'ORDER'))}
+                                                        style={{ textAlign: 'right', fontWeight: '400' }}
+                                                        className={`font-mono ${isPayDoc ? 'p-0 text-[11px]' : 'p-1'} font-normal-print`}
+                                                      />
+                                                    ) : (
+                                                      <div 
+                                                          className={`w-full text-right px-1 font-mono font-normal py-0.5 flex items-center justify-end min-h-[24px] ${isPayDoc ? 'text-[11px]' : ''}`}
+                                                          data-row={rIdx} data-col={cell.c} tabIndex={0}
+                                                          onFocus={() => setSelection({ sR: rIdx, sC: cell.c, eR: rIdx, eC: cell.c })}
+                                                      >
+                                                          {formatNumber(calculateAmount(row))}
+                                                      </div>
+                                                    )
                                                 ) : (
                                                     <div className={`relative group/fileicon flex items-center min-h-[24px] ${align === 'left' ? 'justify-start' : align === 'right' ? 'justify-end' : 'justify-center'}`}>
                                                       <AutoExpandingTextarea 

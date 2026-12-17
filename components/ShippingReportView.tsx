@@ -1,6 +1,8 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { FileText, Search, X, Loader2, Save, Printer, ArrowLeft, Plus, Trash2, Image as ImageIcon, Clock, Check, Edit3 } from 'lucide-react';
+import ExcelJS from 'exceljs';
+import { saveAs } from 'file-saver';
+import { FileText, Search, X, Loader2, Save, Printer, ArrowLeft, Plus, Trash2, Image as ImageIcon, Clock, Check, Edit3, FileSpreadsheet } from 'lucide-react';
 import { ShippingReportSubCategory, ShippingReportItem, ShippingReportRow, ViewState, UserAccount, ShippingReportRevision } from '../types';
 import { saveSingleDoc, pushStateToCloud, deleteSingleDoc, uploadImageToStorage } from '../supabase';
 import { printHtmlContent } from '../utils/printHelper';
@@ -75,6 +77,7 @@ const ShippingReportView: React.FC<ShippingReportViewProps> = ({ sub, editId, cu
   const [searchTerm, setSearchTerm] = useState('');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [currentPage, setCurrentPage] = useState(1);
+  const [isExportingExcel, setIsExportingExcel] = useState(false);
 
   // Form State
   const [formData, setFormData] = useState<ShippingReportItem>({
@@ -762,6 +765,243 @@ const ShippingReportView: React.FC<ShippingReportViewProps> = ({ sub, editId, cu
     printHtmlContent(html, filename);
   };
 
+  const handleExportExcel = async () => {
+    if (isExportingExcel) return;
+    setIsExportingExcel(true);
+    try {
+      const printableRows = formData.rows.filter(r =>
+        r.hsCode || r.itemNo || r.itemName || r.qty || r.size || r.remarks || r.boxInfo || r.boxQty || r.image
+      );
+      const totalQty = printableRows.reduce((acc, r) => acc + (parseFloat((r.qty || '').replace(/,/g, '')) || 0), 0);
+      const modelName = formData.model || 'Report';
+      const docDate = formData.dataDate || '';
+      const filename = `${modelName}${docDate ? `_${docDate}` : ''}`.replace(/[/\\?%*:|"<>]/g, '-');
+
+      const lastRevision = formData.revisionHistory && formData.revisionHistory.length > 0
+        ? formData.revisionHistory[formData.revisionHistory.length - 1]
+        : null;
+
+      const workbook = new ExcelJS.Workbook();
+      const sheet = workbook.addWorksheet('출하보고서');
+      sheet.pageSetup = {
+        paperSize: 9,
+        orientation: 'landscape',
+        fitToPage: true,
+        fitToWidth: 1,
+        fitToHeight: 0,
+        margins: { left: 0.3, right: 0.3, top: 0.4, bottom: 0.4, header: 0, footer: 0 }
+      };
+
+      sheet.columns = [
+        { width: 6 },   // A: No
+        { width: 14 },  // B: HS Code
+        { width: 15 },  // C: Item No.
+        { width: 24 },  // D: Item
+        { width: 13 },  // E: 수량
+        { width: 32 },  // F: 이미지
+        { width: 14 },  // G: 크기
+        { width: 28 },  // H: 참고사항
+        { width: 28 },  // I: 상자크기, 무게
+        { width: 11 }   // J: 상자 수
+      ];
+
+      const thinBorder: Partial<ExcelJS.Borders> = {
+        top: { style: 'thin', color: { argb: 'FF000000' } },
+        left: { style: 'thin', color: { argb: 'FF000000' } },
+        bottom: { style: 'thin', color: { argb: 'FF000000' } },
+        right: { style: 'thin', color: { argb: 'FF000000' } }
+      };
+
+      // Title Row
+      sheet.mergeCells('A1:J1');
+      sheet.getRow(1).height = 34;
+      const titleCell = sheet.getCell('A1');
+      titleCell.value = '출하 보고서 / Báo cáo xuất hàng';
+      titleCell.font = { name: 'Malgun Gothic', size: 18, bold: true };
+      titleCell.alignment = { vertical: 'middle', horizontal: 'left' };
+
+      // Meta Row
+      sheet.mergeCells('A2:D2');
+      sheet.mergeCells('E2:J2');
+      sheet.getRow(2).height = 22;
+      const metaLeft = sheet.getCell('A2');
+      metaLeft.value = `Data : ${formData.dataDate || ''}    Model : ${formData.model || ''}`;
+      metaLeft.font = { name: 'Malgun Gothic', size: 10, bold: true };
+      metaLeft.alignment = { vertical: 'middle', horizontal: 'left' };
+
+      const metaRight = sheet.getCell('E2');
+      const createdStr = formData.createdAt ? new Date(formData.createdAt).toLocaleDateString('ko-KR') : '';
+      metaRight.value = `최초작성: ${formData.authorId || ''} (${createdStr})${lastRevision ? ` | 최종수정: ${lastRevision.initials} (${lastRevision.date})` : ''}`;
+      metaRight.font = { name: 'Malgun Gothic', size: 9, color: { argb: 'FF475569' } };
+      metaRight.alignment = { vertical: 'middle', horizontal: 'right' };
+
+      // Table Header Row (Row 4)
+      const headerRowIdx = 4;
+      const headerTitles = [
+        'No',
+        'HS Code',
+        'Item No.',
+        'Item',
+        '수량/Số Lượng',
+        '이미지/Hình Ảnh',
+        '크기/Kích thước',
+        '참고사항/Ghi chú',
+        '상자크기, 무게/kích thước thùng, cân nặng',
+        '상자 수/Số thùng'
+      ];
+      const headerRow = sheet.getRow(headerRowIdx);
+      headerRow.height = 30;
+      headerTitles.forEach((h, i) => {
+        const cell = headerRow.getCell(i + 1);
+        cell.value = h;
+        cell.font = { name: 'Malgun Gothic', size: 9, bold: true };
+        cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFDE6D2' } };
+        cell.border = thinBorder;
+      });
+
+      const loadImageData = async (src: string): Promise<{ buffer: ArrayBuffer; extension: 'jpeg' | 'png'; width: number; height: number } | null> => {
+        try {
+          const response = await fetch(src, src.startsWith('data:') ? undefined : { mode: 'cors', cache: 'no-store' });
+          if (!response.ok) throw new Error('fetch failed');
+          const blob = await response.blob();
+          const objectUrl = URL.createObjectURL(blob);
+          const imgDims = await new Promise<{ width: number; height: number; imgEl?: HTMLImageElement }>((resolve) => {
+            const img = new Image();
+            img.onload = () => resolve({ width: img.naturalWidth || 800, height: img.naturalHeight || 600, imgEl: img });
+            img.onerror = () => resolve({ width: 800, height: 600 });
+            img.src = objectUrl;
+          });
+
+          const mime = (blob.type || '').toLowerCase();
+          let result: { buffer: ArrayBuffer; extension: 'jpeg' | 'png'; width: number; height: number };
+
+          if (mime.includes('png')) {
+            result = { buffer: await blob.arrayBuffer(), extension: 'png', width: imgDims.width, height: imgDims.height };
+          } else if (mime.includes('jpeg') || mime.includes('jpg')) {
+            result = { buffer: await blob.arrayBuffer(), extension: 'jpeg', width: imgDims.width, height: imgDims.height };
+          } else if (imgDims.imgEl) {
+            const canvas = document.createElement('canvas');
+            canvas.width = imgDims.width;
+            canvas.height = imgDims.height;
+            const ctx = canvas.getContext('2d');
+            ctx?.drawImage(imgDims.imgEl, 0, 0);
+            const convertedBlob = await new Promise<Blob | null>(res => canvas.toBlob(res, 'image/jpeg', 0.92));
+            result = {
+              buffer: await (convertedBlob || blob).arrayBuffer(),
+              extension: 'jpeg',
+              width: imgDims.width,
+              height: imgDims.height
+            };
+          } else {
+            result = { buffer: await blob.arrayBuffer(), extension: 'jpeg', width: imgDims.width, height: imgDims.height };
+          }
+
+          URL.revokeObjectURL(objectUrl);
+          return result;
+        } catch (err) {
+          console.warn('[ShippingReport Excel] Failed to load image:', err);
+          return null;
+        }
+      };
+
+      let currentRowIdx = headerRowIdx + 1;
+      for (let idx = 0; idx < printableRows.length; idx++) {
+        const row = printableRows[idx];
+        const excelRow = sheet.getRow(currentRowIdx);
+
+        const values = [
+          idx + 1,
+          row.hsCode || '',
+          row.itemNo || '',
+          row.itemName || '',
+          row.qty || '',
+          '', // F: image
+          row.size || '',
+          row.remarks || '',
+          row.boxInfo || '',
+          row.boxQty || ''
+        ];
+
+        values.forEach((v, colIdx) => {
+          const cell = excelRow.getCell(colIdx + 1);
+          cell.value = v;
+          cell.font = {
+            name: 'Malgun Gothic',
+            size: 10,
+            bold: colIdx === 3 || colIdx === 4
+          };
+          cell.alignment = {
+            vertical: 'middle',
+            horizontal: (colIdx === 7 || colIdx === 8) ? 'left' : 'center',
+            wrapText: true
+          };
+          cell.border = thinBorder;
+        });
+
+        const lineCount = Math.max(
+          1,
+          String(row.itemName || '').split(/\r?\n/).length,
+          String(row.remarks || '').split(/\r?\n/).length,
+          String(row.boxInfo || '').split(/\r?\n/).length
+        );
+
+        if (row.image) {
+          const imgData = await loadImageData(row.image);
+          if (imgData) {
+            const maxDrawW = 215;
+            const maxDrawH = 155;
+            const ratio = Math.min(maxDrawW / imgData.width, maxDrawH / imgData.height, 1);
+            const drawW = Math.max(40, Math.round(imgData.width * ratio));
+            const drawH = Math.max(40, Math.round(imgData.height * ratio));
+
+            excelRow.height = Math.max(125, Math.ceil(drawH * 0.78) + 12, lineCount * 16 + 8);
+            const imageId = workbook.addImage({
+              buffer: imgData.buffer,
+              extension: imgData.extension
+            });
+            sheet.addImage(imageId, {
+              tl: { col: 5.08, row: currentRowIdx - 1 + 0.06 },
+              ext: { width: drawW, height: drawH }
+            });
+          } else {
+            excelRow.height = Math.max(24, lineCount * 16 + 8);
+          }
+        } else {
+          excelRow.height = Math.max(24, lineCount * 16 + 8);
+        }
+
+        currentRowIdx++;
+      }
+
+      // Total Row
+      const totalRow = sheet.getRow(currentRowIdx);
+      totalRow.height = 24;
+      sheet.mergeCells(`A${currentRowIdx}:D${currentRowIdx}`);
+      for (let c = 1; c <= 10; c++) {
+        const cell = totalRow.getCell(c);
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF08A' } };
+        cell.border = thinBorder;
+        cell.alignment = { vertical: 'middle', horizontal: 'center' };
+      }
+      const totalLabel = totalRow.getCell(1);
+      totalLabel.value = 'Total';
+      totalLabel.font = { name: 'Malgun Gothic', size: 10, bold: true };
+
+      const totalVal = totalRow.getCell(5);
+      totalVal.value = totalQty.toLocaleString();
+      totalVal.font = { name: 'Malgun Gothic', size: 10, bold: true, color: { argb: 'FF1D4ED8' } };
+
+      const buffer = await workbook.xlsx.writeBuffer();
+      saveAs(new Blob([buffer]), `${filename}.xlsx`);
+    } catch (e) {
+      console.error('[ShippingReport Excel Export Error]', e);
+      alert(isEn ? 'Failed to export Excel file.' : '엑셀 저장 중 오류가 발생했습니다.');
+    } finally {
+      setIsExportingExcel(false);
+    }
+  };
+
   const isCompleted = normalizeSub(formData.status || '') === normalizeSub(ShippingReportSubCategory.COMPLETED);
 
   const filteredItems = useMemo(() => {
@@ -919,6 +1159,14 @@ const ShippingReportView: React.FC<ShippingReportViewProps> = ({ sub, editId, cu
 
             <button onClick={handlePrint} className="px-4 py-2 bg-slate-900 text-white rounded-xl font-bold text-sm hover:bg-black flex items-center gap-2 transition-all shadow-lg shadow-slate-900/10">
               <Printer className="w-4 h-4" /> {isEn ? 'PDF / Print' : 'PDF/인쇄'}
+            </button>
+            <button
+              onClick={handleExportExcel}
+              disabled={isExportingExcel}
+              className="px-4 py-2 bg-teal-600 text-white rounded-xl font-bold text-sm hover:bg-teal-700 disabled:opacity-50 flex items-center gap-2 transition-all shadow-lg shadow-teal-600/20"
+            >
+              {isExportingExcel ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileSpreadsheet className="w-4 h-4" />}
+              {isEn ? 'Excel' : '엑셀 저장'}
             </button>
           </div>
         </div>
@@ -1130,7 +1378,7 @@ const ShippingReportView: React.FC<ShippingReportViewProps> = ({ sub, editId, cu
         </div>
 
         {(() => {
-          const isCompletedSub = normalizeSub(sub) === 'shipment_complete';
+          const isCompletedSub = normalizeSub(sub) === 'shipment_complete' || normalizeSub(sub) === 'shipment_draft';
           const itemsPerPage = 10;
           const totalPages = isCompletedSub ? Math.ceil(filteredItems.length / itemsPerPage) : 1;
           const displayItems = isCompletedSub

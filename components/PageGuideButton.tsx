@@ -433,7 +433,8 @@ function getGuideContent(view: ViewState, isKo: boolean): GuideContent {
                 items: [
                   { label: 'Khách hàng (수신처 관리)', desc: '상단 버튼으로 거래처명·주소·TAX ID·연락처를 등록·수정하고, 수신처 선택 시 주소와 세무정보가 자동 입력됩니다.' },
                   { label: 'Thụ hưởng (은행 관리)', desc: 'VN 지불요청서 작성 시 수취인(Beneficiary)·계좌·은행명·은행주소를 등록해 두고 원클릭으로 불러옵니다.' },
-                  { label: 'VN임시저장 / 상신', desc: '작성 중 문서는 임시저장함에 보관했다가 이어서 수정 후 결재 상신할 수 있습니다.' }
+                  { label: 'VN주문서', desc: '작성 중 사진란에 이미지를 캡처하여 붙여넣을 수 있습니다.' },
+                  { label: 'VN임시저장 / 요청', desc: '작성 중 문서는 임시저장함에 보관했다가 이어서 수정 후 결재 요청할 수 있습니다.' }
                 ]
               },
               {

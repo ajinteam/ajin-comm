@@ -2672,6 +2672,16 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
       return matches;
     };
 
+    const formatInvoiceDisplayDate = (item?: NationalInvoiceItem) => {
+      if (!item) return '';
+      if (item.invoiceDate) {
+        const d = new Date(`${item.invoiceDate}T00:00:00`);
+        if (!isNaN(d.getTime())) return d.toLocaleDateString();
+        return item.invoiceDate;
+      }
+      return item.createdAt ? new Date(item.createdAt).toLocaleDateString() : '';
+    };
+
     const isCompletedList = normalizeSub(sub) === 'invoice_complete';
     const allSubItems = items
       .filter(item => normalizeSub(item.status || '') === normalizeSub(sub))
@@ -2807,7 +2817,7 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
               {folders.map(folder => {
                 const consigneeTheme = getConsigneeAddressTheme(folder.name);
                 const latestItem = folder.items[0];
-                const latestDateStr = latestItem?.createdAt ? new Date(latestItem.createdAt).toLocaleDateString() : '';
+                const latestDateStr = formatInvoiceDisplayDate(latestItem);
 
                 return (
                   <div
@@ -2959,7 +2969,7 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
                       <div className="flex justify-between items-start mb-5">
                         <div className="flex flex-col">
                           <span className="text-[10px] font-black text-blue-600 bg-blue-50 px-2.5 py-1 rounded-lg uppercase tracking-widest w-fit mb-1">{item.invoiceNo || 'NO-NUMBER'}</span>
-                          <span className="text-[10px] font-bold text-slate-400 ml-1">{new Date(item.createdAt).toLocaleDateString()}</span>
+                          <span className="text-[10px] font-bold text-slate-400 ml-1">{formatInvoiceDisplayDate(item)}</span>
                         </div>
                         {/* A: 인보이스 종류별 색상 아이콘 */}
                         <div className={`w-10 h-10 rounded-2xl flex items-center justify-center transition-transform group-hover:scale-110 ${invoiceTheme.iconBg}`} title={`${invoiceTheme.label} INVOICE`}>
@@ -3085,7 +3095,7 @@ const NationalInvoice: React.FC<NationalInvoiceProps> = ({ sub, editId, currentU
                       }}
                     >
                       <td className="px-6 py-5">
-                        <span className="text-xs font-bold text-slate-500 font-mono">{new Date(item.createdAt).toLocaleDateString()}</span>
+                        <span className="text-xs font-bold text-slate-500 font-mono">{formatInvoiceDisplayDate(item)}</span>
                       </td>
                       <td className="px-6 py-5">
                         <span className="text-[10px] font-black text-blue-600 bg-blue-50 px-2.5 py-1 rounded-lg uppercase tracking-widest">{item.invoiceNo || 'NO-NUMBER'}</span>
