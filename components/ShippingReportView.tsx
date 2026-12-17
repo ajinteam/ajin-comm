@@ -196,6 +196,9 @@ const ShippingReportView: React.FC<ShippingReportViewProps> = ({ sub, editId, cu
       const updatedRows = prev.rows.map(row => {
         if (row.id === rowId) {
           const updatedRow = { ...row, [field]: finalValue };
+          if (field === 'image') {
+            updatedRow.imageScale = undefined;
+          }
           
           // Requirement 5: Auto-populate from COMPLETED documents if itemNo is entered
           if (field === 'itemNo' && finalValue.trim().length >= 3) {
@@ -216,6 +219,9 @@ const ShippingReportView: React.FC<ShippingReportViewProps> = ({ sub, editId, cu
                     updatedRow.boxInfo = match.boxInfo || updatedRow.boxInfo;
                     updatedRow.boxQty = match.boxQty || updatedRow.boxQty;
                     updatedRow.image = match.image || updatedRow.image;
+                    if (match.image) {
+                      updatedRow.imageScale = match.imageScale;
+                    }
                     found = true;
                     break;
                 }
@@ -307,6 +313,9 @@ const ShippingReportView: React.FC<ShippingReportViewProps> = ({ sub, editId, cu
                         newRows[targetRowIdx].boxInfo = match.boxInfo || newRows[targetRowIdx].boxInfo;
                         newRows[targetRowIdx].boxQty = match.boxQty || newRows[targetRowIdx].boxQty;
                         newRows[targetRowIdx].image = match.image || newRows[targetRowIdx].image;
+                        if (match.image) {
+                          newRows[targetRowIdx].imageScale = match.imageScale;
+                        }
                         foundMatch = true;
                         break;
                     }
@@ -389,6 +398,22 @@ const ShippingReportView: React.FC<ShippingReportViewProps> = ({ sub, editId, cu
       };
       img.onerror = () => resolve(base64Str);
     });
+  };
+
+  const getImageScale = (row: ShippingReportRow) => {
+    return Math.min(100, Math.max(20, row.imageScale ?? 100));
+  };
+
+  const handleImageScaleChange = (rowId: string, delta: number) => {
+    setHistory([...history, JSON.parse(JSON.stringify(formData))]);
+    setFormData(prev => ({
+      ...prev,
+      rows: prev.rows.map(row => {
+        if (row.id !== rowId) return row;
+        const nextScale = Math.min(100, Math.max(20, getImageScale(row) + delta));
+        return { ...row, imageScale: nextScale };
+      })
+    }));
   };
 
   const handleImagePaste = (rowId: string, e: React.ClipboardEvent) => {
@@ -737,20 +762,25 @@ const ShippingReportView: React.FC<ShippingReportViewProps> = ({ sub, editId, cu
                 </tr>
               </thead>
               <tbody>
-                ${printableRows.map((row, idx) => `
+                ${printableRows.map((row, idx) => {
+                  const imgScale = getImageScale(row);
+                  const maxW = Math.round(150 * imgScale / 100);
+                  const maxH = Math.round(100 * imgScale / 100);
+                  return `
                   <tr>
                     <td>${idx + 1}</td>
                     <td>${row.hsCode}</td>
                     <td>${row.itemNo}</td>
                     <td class="font-bold">${row.itemName}</td>
                     <td class="font-black">${row.qty}</td>
-                    <td>${row.image ? `<img src="${row.image}" />` : ''}</td>
+                    <td>${row.image ? `<img src="${row.image}" style="max-width: ${maxW}px; max-height: ${maxH}px;" />` : ''}</td>
                     <td>${row.size}</td>
                     <td class="text-left" style="white-space: pre-wrap;">${row.remarks}</td>
                     <td class="box-info-cell" style="white-space: pre-wrap;">${row.boxInfo}</td>
                     <td>${row.boxQty}</td>
                   </tr>
-                `).join('')}
+                `;
+                }).join('')}
                 <tr class="bg-yellow-200">
                   <td colspan="4" class="font-bold">Total</td>
                   <td class="font-black text-blue-700">${totalQty.toLocaleString()}</td>
@@ -949,13 +979,14 @@ const ShippingReportView: React.FC<ShippingReportViewProps> = ({ sub, editId, cu
         if (row.image) {
           const imgData = await loadImageData(row.image);
           if (imgData) {
-            const maxDrawW = 215;
-            const maxDrawH = 155;
-            const ratio = Math.min(maxDrawW / imgData.width, maxDrawH / imgData.height, 1);
-            const drawW = Math.max(40, Math.round(imgData.width * ratio));
-            const drawH = Math.max(40, Math.round(imgData.height * ratio));
+            const imgScaleFactor = getImageScale(row) / 100;
+            const maxDrawW = 215 * imgScaleFactor;
+            const maxDrawH = 155 * imgScaleFactor;
+            const ratio = Math.min(maxDrawW / imgData.width, maxDrawH / imgData.height, imgScaleFactor);
+            const drawW = Math.max(20, Math.round(imgData.width * ratio));
+            const drawH = Math.max(20, Math.round(imgData.height * ratio));
 
-            excelRow.height = Math.max(125, Math.ceil(drawH * 0.78) + 12, lineCount * 16 + 8);
+            excelRow.height = Math.max(Math.round(125 * imgScaleFactor), Math.ceil(drawH * 0.78) + 12, lineCount * 16 + 8);
             const imageId = workbook.addImage({
               buffer: imgData.buffer,
               extension: imgData.extension
@@ -1278,33 +1309,79 @@ const ShippingReportView: React.FC<ShippingReportViewProps> = ({ sub, editId, cu
                     {renderCell(row, idx, 'qty', { isBlack: true })}
 
                     {/* Image Cell */}
-                    <td 
-                      className="p-1 min-h-[100px] relative group/cell border-r border-black"
-                      style={{ backgroundColor: imgColor ? imgColor.cellBg : undefined }}
-                      onPaste={(e) => handleImagePaste(row.id, e)}
-                    >
-                      {imgMod && (
-                        <span
-                          className={`absolute top-0.5 right-0.5 text-[8px] font-black px-1 py-0.2 rounded border shadow-xs pointer-events-none no-print z-10 ${imgColor?.badgeBg} ${imgColor?.text} ${imgColor?.border}`}
-                          title={isEn ? `Modified: [${imgMod.initials}]` : `수정: [${imgMod.initials}]`}
+                    {(() => {
+                      const isImgFocused = focusedCell?.rowId === row.id && focusedCell?.field === 'image';
+                      const imgScale = getImageScale(row);
+                      return (
+                        <td 
+                          tabIndex={0}
+                          className={`p-1 min-h-[100px] relative group/cell border-r border-black outline-none transition-colors cursor-pointer ${isImgFocused ? 'ring-2 ring-blue-500 z-20' : ''}`}
+                          style={{ backgroundColor: isImgFocused ? '#e0f2fe' : (imgColor ? imgColor.cellBg : undefined) }}
+                          onFocus={() => setFocusedCell({ rowId: row.id, field: 'image' })}
+                          onBlur={(e) => {
+                            if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                              setFocusedCell(null);
+                            }
+                          }}
+                          onPaste={(e) => handleImagePaste(row.id, e)}
                         >
-                          {imgMod.initials}
-                        </span>
-                      )}
-                      {row.image ? (
-                          <div className="relative inline-block w-full h-full">
-                              <img src={row.image} className="mx-auto block" style={{maxWidth: '100%', maxHeight: '200px'}} alt="part" />
-                              <button onClick={() => handleRowChange(row.id, 'image', '')} className="absolute top-0 right-0 p-1 bg-red-500 text-white rounded-full opacity-0 group-hover/cell:opacity-100 no-print">
-                                  <X className="w-3 h-3" />
-                              </button>
-                          </div>
-                      ) : (
-                          <div className="flex flex-col items-center justify-center h-20 text-slate-300 border-2 border-dashed border-slate-100 rounded-lg no-print">
-                              <ImageIcon className="w-6 h-6 mb-1" />
-                              <span className="text-[9px]">{isEn ? 'Ctrl+V Paste Image' : 'Ctrl+V 이미지 붙여넣기'}</span>
-                          </div>
-                      )}
-                    </td>
+                          {imgMod && (
+                            <span
+                              className={`absolute top-0.5 right-0.5 text-[8px] font-black px-1 py-0.2 rounded border shadow-xs pointer-events-none no-print z-10 ${imgColor?.badgeBg} ${imgColor?.text} ${imgColor?.border}`}
+                              title={isEn ? `Modified: [${imgMod.initials}]` : `수정: [${imgMod.initials}]`}
+                            >
+                              {imgMod.initials}
+                            </span>
+                          )}
+                          {row.image ? (
+                              <div className="relative inline-block w-full h-full">
+                                  <img
+                                    src={row.image}
+                                    className="mx-auto block object-contain transition-all"
+                                    style={{ maxWidth: `${imgScale}%`, maxHeight: `${Math.round(200 * imgScale / 100)}px` }}
+                                    alt="part"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={(e) => { e.stopPropagation(); handleRowChange(row.id, 'image', ''); }}
+                                    className="absolute top-0 right-0 p-1 bg-red-500 text-white rounded-full opacity-0 group-hover/cell:opacity-100 no-print"
+                                  >
+                                      <X className="w-3 h-3" />
+                                  </button>
+                                  <div
+                                    className={`absolute bottom-1 left-1/2 -translate-x-1/2 flex items-center gap-1 bg-slate-900/85 text-white px-1.5 py-0.5 rounded-full shadow-md no-print transition-opacity z-20 ${isImgFocused ? 'opacity-100' : 'opacity-0 group-hover/cell:opacity-100'}`}
+                                    onClick={(e) => e.stopPropagation()}
+                                  >
+                                    <button
+                                      type="button"
+                                      onClick={() => handleImageScaleChange(row.id, -10)}
+                                      disabled={imgScale <= 20}
+                                      className="w-4 h-4 flex items-center justify-center rounded-full hover:bg-white/20 disabled:opacity-30 text-[11px] font-black leading-none"
+                                      title={isEn ? 'Shrink image (-10%)' : '이미지 축소 (-10%)'}
+                                    >
+                                      -
+                                    </button>
+                                    <span className="text-[9px] font-bold min-w-[28px] text-center select-none">{imgScale}%</span>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleImageScaleChange(row.id, 10)}
+                                      disabled={imgScale >= 100}
+                                      className="w-4 h-4 flex items-center justify-center rounded-full hover:bg-white/20 disabled:opacity-30 text-[11px] font-black leading-none"
+                                      title={isEn ? 'Enlarge image (+10%)' : '이미지 확대 (+10%)'}
+                                    >
+                                      +
+                                    </button>
+                                  </div>
+                              </div>
+                          ) : (
+                              <div className={`flex flex-col items-center justify-center h-20 border-2 border-dashed rounded-lg no-print transition-colors ${isImgFocused ? 'border-blue-400 text-blue-600 bg-blue-50/50' : 'border-slate-100 text-slate-300'}`}>
+                                  <ImageIcon className="w-6 h-6 mb-1" />
+                                  <span className="text-[9px]">{isEn ? 'Ctrl+V Paste Image' : 'Ctrl+V 이미지 붙여넣기'}</span>
+                              </div>
+                          )}
+                        </td>
+                      );
+                    })()}
 
                     {renderCell(row, idx, 'size')}
                     {renderCell(row, idx, 'remarks', { align: 'left', textClass: 'text-xs' })}

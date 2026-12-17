@@ -489,6 +489,7 @@ export interface ShippingReportRow {
   itemName: string;
   qty: string;
   image: string; // base64 or URL
+  imageScale?: number; // 20 ~ 100 (%)
   size: string;
   remarks: string;
   boxInfo: string;
